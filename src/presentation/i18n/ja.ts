@@ -51,6 +51,9 @@ export const ja = {
     splitClassDay: '分級あり',
     splitTypeStandard: '1~3年 / 4~6年',
     splitTypeSeniorDiscussion: '1~4年 / 5~6年',
+    leaderCount: 'リーダー人数',
+    leaderCount3: '3人',
+    leaderCount4: '4人',
   },
   assignments: {
     title: '割り当て結果',

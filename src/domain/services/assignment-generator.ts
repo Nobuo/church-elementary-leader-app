@@ -195,11 +195,11 @@ function scorePair(
 }
 
 /**
- * 合同日の割り当て候補3人組を採点する（3名、1グループ）。
+ * 合同日の割り当て候補グループを採点する（3名または4名、1グループ）。
  * スコアが低いほどよい候補。
  */
-function scoreTrio(
-  members: [Member, Member, Member],
+function scoreCombinedGroup(
+  members: Member[],
   context: GenerationContext,
   monthAssignments: Assignment[],
   pastPairCounts: Map<string, number>,
@@ -252,7 +252,7 @@ function scoreTrio(
     score += (memberCount - poolMinCount) * 50;
   }
 
-  // ソフト制約: 配偶者回避。3人組内の全ペアを確認する
+  // ソフト制約: 配偶者回避。グループ内の全ペアを確認する
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
       const mi = members[i];
@@ -292,7 +292,7 @@ function scoreTrio(
     }
   }
 
-  // ペアの多様性。3人組内の3ペアすべてを確認する
+  // ペアの多様性。グループ内の全ペアを確認する
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
       const pk = pairKey(members[i].id, members[j].id);
@@ -304,49 +304,64 @@ function scoreTrio(
   return { score, violations };
 }
 
-interface TrioResult {
-  members: [Member, Member, Member];
+interface CombinedGroupResult {
+  members: Member[];
   violations: ConstraintViolation[];
 }
 
-function pickBestTrio(
+function pickBestCombinedGroup(
   candidates: Member[],
+  targetSize: 3 | 4,
   context: GenerationContext,
   monthAssignments: Assignment[],
   pastPairCounts: Map<string, number>,
   dateStr: string,
-): TrioResult | null {
-  if (candidates.length < 3) return null;
+): CombinedGroupResult | null {
+  if (candidates.length < targetSize) return null;
 
   const counts = context.assignmentCounts;
   const poolMinCount = Math.min(...candidates.map((m) => counts.get(m.id) ?? 0));
 
   const shuffled = shuffle(candidates);
   let bestScore = Infinity;
-  let bestTrio: TrioResult | null = null;
+  let bestGroup: CombinedGroupResult | null = null;
 
-  for (let i = 0; i < shuffled.length; i++) {
-    for (let j = i + 1; j < shuffled.length; j++) {
-      for (let k = j + 1; k < shuffled.length; k++) {
-        const trio: [Member, Member, Member] = [shuffled[i], shuffled[j], shuffled[k]];
-        const { score, violations } = scoreTrio(
-          trio,
-          context,
-          monthAssignments,
-          pastPairCounts,
-          poolMinCount,
-          dateStr,
-        );
+  const evaluate = (group: Member[]) => {
+    const { score, violations } = scoreCombinedGroup(
+      group,
+      context,
+      monthAssignments,
+      pastPairCounts,
+      poolMinCount,
+      dateStr,
+    );
+    if (score < bestScore || (score === bestScore && Math.random() < 0.5)) {
+      bestScore = score;
+      bestGroup = { members: group, violations };
+    }
+  };
 
-        if (score < bestScore || (score === bestScore && Math.random() < 0.5)) {
-          bestScore = score;
-          bestTrio = { members: trio, violations };
+  if (targetSize === 3) {
+    for (let i = 0; i < shuffled.length; i++) {
+      for (let j = i + 1; j < shuffled.length; j++) {
+        for (let k = j + 1; k < shuffled.length; k++) {
+          evaluate([shuffled[i], shuffled[j], shuffled[k]]);
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < shuffled.length; i++) {
+      for (let j = i + 1; j < shuffled.length; j++) {
+        for (let k = j + 1; k < shuffled.length; k++) {
+          for (let l = k + 1; l < shuffled.length; l++) {
+            evaluate([shuffled[i], shuffled[j], shuffled[k], shuffled[l]]);
+          }
         }
       }
     }
   }
 
-  return bestTrio;
+  return bestGroup;
 }
 
 export function generateAssignments(
@@ -414,9 +429,10 @@ export function generateAssignments(
       });
 
     if (!schedule.isSplitClass) {
-      // === 合同日: 3人×1グループ ===
+      // === 合同日: 3人または4人×1グループ ===
       // 全メンバーを1つのプールに入れる（UPPER/LOWER の区別なし）
-      if (available.length < 3) {
+      const targetCount = schedule.leaderCount;
+      if (available.length < targetCount) {
         allViolations.push({
           type: ViolationType.UNEQUAL_COUNT,
           severity: Severity.WARNING,
@@ -428,29 +444,30 @@ export function generateAssignments(
         continue;
       }
 
-      const trioResult = pickBestTrio(
+      const groupResult = pickBestCombinedGroup(
         available,
+        targetCount,
         context,
         monthAssignments,
         pastPairCounts,
         dateStr,
       );
 
-      if (trioResult) {
-        const assignment = Assignment.create(schedule.id, 1, [
-          trioResult.members[0].id,
-          trioResult.members[1].id,
-          trioResult.members[2].id,
-        ]);
+      if (groupResult) {
+        const assignment = Assignment.create(
+          schedule.id,
+          1,
+          groupResult.members.map((m) => m.id),
+        );
         dayAssignments.push(assignment);
         monthAssignments.push(assignment);
         allAssignments.push(assignment);
-        allViolations.push(...trioResult.violations);
+        allViolations.push(...groupResult.violations);
 
-        for (const m of trioResult.members) {
+        for (const m of groupResult.members) {
           counts.set(m.id, (counts.get(m.id) ?? 0) + 1);
         }
-        updatePairCounts(trioResult.members.map((m) => m.id), pastPairCounts);
+        updatePairCounts(groupResult.members.map((m) => m.id), pastPairCounts);
       } else {
         allViolations.push({
           type: ViolationType.UNEQUAL_COUNT,

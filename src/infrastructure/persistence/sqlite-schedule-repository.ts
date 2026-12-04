@@ -13,6 +13,7 @@ interface ScheduleRow {
   split_type: string | null;
   event_name_ja: string | null;
   event_name_en: string | null;
+  leader_count: number;
   year: number;
 }
 
@@ -27,6 +28,7 @@ function rowToSchedule(row: ScheduleRow): Schedule {
     splitType: (row.split_type as 'standard' | 'senior_discussion') ?? null,
     eventNameJa: row.event_name_ja,
     eventNameEn: row.event_name_en,
+    leaderCount: row.leader_count === 4 ? 4 : 3,
     year: row.year,
   });
 }
@@ -37,10 +39,10 @@ export class SqliteScheduleRepository implements ScheduleRepository {
   save(schedule: Schedule): void {
     this.db
       .prepare(
-        `INSERT OR REPLACE INTO schedules (id, date, is_excluded, is_event, is_ebt, is_split_class, split_type, event_name_ja, event_name_en, year)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO schedules (id, date, is_excluded, is_event, is_ebt, is_split_class, split_type, event_name_ja, event_name_en, leader_count, year)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(schedule.id, schedule.date, schedule.isExcluded ? 1 : 0, schedule.isEvent ? 1 : 0, schedule.isEbt ? 1 : 0, schedule.isSplitClass ? 1 : 0, schedule.splitType, schedule.eventNameJa, schedule.eventNameEn, schedule.year);
+      .run(schedule.id, schedule.date, schedule.isExcluded ? 1 : 0, schedule.isEvent ? 1 : 0, schedule.isEbt ? 1 : 0, schedule.isSplitClass ? 1 : 0, schedule.splitType, schedule.eventNameJa, schedule.eventNameEn, schedule.leaderCount, schedule.year);
   }
 
   findById(id: ScheduleId): Schedule | null {

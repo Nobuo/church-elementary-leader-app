@@ -10,6 +10,7 @@ interface AssignmentRow {
   member_id_1: string | null;
   member_id_2: string | null;
   member_id_3: string | null;
+  member_id_4: string | null;
 }
 
 function rowToAssignment(row: AssignmentRow): Assignment {
@@ -17,6 +18,7 @@ function rowToAssignment(row: AssignmentRow): Assignment {
   if (row.member_id_1) memberIds.push(asMemberId(row.member_id_1));
   if (row.member_id_2) memberIds.push(asMemberId(row.member_id_2));
   if (row.member_id_3) memberIds.push(asMemberId(row.member_id_3));
+  if (row.member_id_4) memberIds.push(asMemberId(row.member_id_4));
   return Assignment.reconstruct({
     id: asAssignmentId(row.id),
     scheduleId: asScheduleId(row.schedule_id),
@@ -31,8 +33,8 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
   save(assignment: Assignment): void {
     this.db
       .prepare(
-        `INSERT OR REPLACE INTO assignments (id, schedule_id, group_number, member_id_1, member_id_2, member_id_3)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO assignments (id, schedule_id, group_number, member_id_1, member_id_2, member_id_3, member_id_4)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         assignment.id,
@@ -41,6 +43,7 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
         assignment.memberIds[0] ?? null,
         assignment.memberIds[1] ?? null,
         assignment.memberIds[2] ?? null,
+        assignment.memberIds[3] ?? null,
       );
   }
 
@@ -74,10 +77,10 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
       .prepare(
         `SELECT a.* FROM assignments a
        JOIN schedules s ON a.schedule_id = s.id
-       WHERE (a.member_id_1 = ? OR a.member_id_2 = ? OR a.member_id_3 = ?) AND s.year = ?
+       WHERE (a.member_id_1 = ? OR a.member_id_2 = ? OR a.member_id_3 = ? OR a.member_id_4 = ?) AND s.year = ?
        ORDER BY s.date`,
       )
-      .all(memberId, memberId, memberId, fiscalYear) as AssignmentRow[];
+      .all(memberId, memberId, memberId, memberId, fiscalYear) as AssignmentRow[];
     return rows.map(rowToAssignment);
   }
 
@@ -86,9 +89,9 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
       .prepare(
         `SELECT COUNT(*) as count FROM assignments a
        JOIN schedules s ON a.schedule_id = s.id
-       WHERE (a.member_id_1 = ? OR a.member_id_2 = ? OR a.member_id_3 = ?) AND s.year = ?`,
+       WHERE (a.member_id_1 = ? OR a.member_id_2 = ? OR a.member_id_3 = ? OR a.member_id_4 = ?) AND s.year = ?`,
       )
-      .get(memberId, memberId, memberId, fiscalYear) as { count: number };
+      .get(memberId, memberId, memberId, memberId, fiscalYear) as { count: number };
     return row.count;
   }
 
@@ -104,9 +107,12 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
           UNION ALL
           SELECT a.member_id_3 as member_id FROM assignments a
           JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND a.member_id_3 IS NOT NULL
+          UNION ALL
+          SELECT a.member_id_4 as member_id FROM assignments a
+          JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND a.member_id_4 IS NOT NULL
         ) GROUP BY member_id`,
       )
-      .all(fiscalYear, fiscalYear, fiscalYear) as { member_id: string; count: number }[];
+      .all(fiscalYear, fiscalYear, fiscalYear, fiscalYear) as { member_id: string; count: number }[];
     const map = new Map<MemberId, number>();
     for (const row of rows) {
       map.set(asMemberId(row.member_id), row.count);

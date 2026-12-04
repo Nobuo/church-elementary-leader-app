@@ -25,8 +25,8 @@ export class Assignment {
     groupNumber: 1 | 2,
     memberIds: MemberId[],
   ): Assignment {
-    if (memberIds.length < 2 || memberIds.length > 3) {
-      throw new Error('Assignment requires 2 or 3 members');
+    if (memberIds.length < 2 || memberIds.length > 4) {
+      throw new Error('Assignment requires 2 to 4 members');
     }
     return new Assignment({
       id: createAssignmentId(),
@@ -37,7 +37,7 @@ export class Assignment {
   }
 
   /**
-   * 埋まりきっていないグループを作る。自動生成は必ず2〜3人を揃えるので create() を使うが、
+   * 埋まりきっていないグループを作る。自動生成は必ず2〜4人を揃えるので create() を使うが、
    * 手作業で担当を足していく場合は1人から始まる(合同日として組んだ後に分級へ切り替えた日など)。
    */
   static createPartial(
@@ -45,8 +45,8 @@ export class Assignment {
     groupNumber: 1 | 2,
     memberIds: MemberId[],
   ): Assignment {
-    if (memberIds.length < 1 || memberIds.length > 3) {
-      throw new Error('Assignment requires 1 to 3 members');
+    if (memberIds.length < 1 || memberIds.length > 4) {
+      throw new Error('Assignment requires 1 to 4 members');
     }
     return new Assignment({
       id: createAssignmentId(),

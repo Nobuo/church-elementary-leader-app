@@ -115,7 +115,7 @@ export function formatLineMessage(
       }
     } else {
       // 合同日: グループラベルなしでメンバー名だけを表示する
-      const maxPerGroup = 3;
+      const maxPerGroup = schedule.leaderCount;
       for (const assignment of dayAssignments) {
         const sep = lang === 'ja' ? '・' : ' & ';
         const nameList = assignment.memberIds.map((mid) => members.get(mid)?.name ?? '?');

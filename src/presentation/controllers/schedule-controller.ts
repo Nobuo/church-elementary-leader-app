@@ -8,6 +8,7 @@ import {
   toggleEbt,
   toggleSplitClass,
   updateSplitType,
+  updateLeaderCount,
   setEventName,
   listSchedules,
   listFiscalYearSchedules,
@@ -133,6 +134,20 @@ export function createScheduleController(scheduleRepo: ScheduleRepository): Rout
       return;
     }
     const result = updateSplitType(String(req.params.id), splitType, scheduleRepo);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json(result.value);
+  });
+
+  router.post('/:id/leader-count', (req: Request, res: Response) => {
+    const leaderCount = Number(req.body.leaderCount);
+    if (leaderCount !== 3 && leaderCount !== 4) {
+      res.status(400).json({ error: 'leaderCount must be 3 or 4' });
+      return;
+    }
+    const result = updateLeaderCount(String(req.params.id), leaderCount, scheduleRepo);
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;

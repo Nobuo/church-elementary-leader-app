@@ -49,17 +49,21 @@ export interface GenerateAssignmentsResult {
   message?: string;
 }
 
-/** 合同日は3枠、分級日は4枠 */
+/** 合同日は3枠または4枠、分級日は4枠 */
 function slotsForSchedule(schedule: Schedule): number {
-  return schedule.isSplitClass ? 4 : 3;
+  return schedule.isSplitClass ? 4 : schedule.leaderCount;
 }
 
 function maxMembersForSchedule(schedule: Schedule | null | undefined): number {
-  return schedule?.isSplitClass ? 2 : 3;
+  return schedule?.isSplitClass ? 2 : (schedule?.leaderCount ?? 3);
 }
 
-function assignmentGradeGroup(memberCount: number, groupNumber: number): string {
-  if (memberCount === 3) return 'MIXED';
+function assignmentGradeGroup(
+  _schedule: Schedule | null | undefined,
+  memberCount: number,
+  groupNumber: number,
+): string {
+  if (memberCount >= 3) return 'MIXED';
   return groupNumber === 1 ? GradeGroup.UPPER : GradeGroup.LOWER;
 }
 
@@ -171,13 +175,14 @@ export function generateMonthlyAssignments(
   }
 
   const dtos: AssignmentDto[] = assignments.map((a) => {
-    const max = maxMembersForSchedule(scheduleMap.get(a.scheduleId));
+    const schedule = scheduleMap.get(a.scheduleId);
+    const max = maxMembersForSchedule(schedule);
     return {
       id: a.id,
       scheduleId: a.scheduleId,
       date: scheduleDateMap.get(a.scheduleId) ?? '',
       groupNumber: a.groupNumber,
-      gradeGroup: assignmentGradeGroup(a.memberIds.length, a.groupNumber),
+      gradeGroup: assignmentGradeGroup(schedule, a.memberIds.length, a.groupNumber),
       members: a.memberIds.map((mid) => ({
         id: mid,
         name: memberMap.get(mid)?.name ?? 'Unknown',
@@ -313,7 +318,7 @@ export function adjustAssignment(
     scheduleId: updated.scheduleId,
     date,
     groupNumber: updated.groupNumber,
-    gradeGroup: assignmentGradeGroup(updated.memberIds.length, updated.groupNumber),
+    gradeGroup: assignmentGradeGroup(schedule, updated.memberIds.length, updated.groupNumber),
     members: updated.memberIds.map((mid) => ({
       id: mid,
       name: memberLookup.get(mid)?.name ?? 'Unknown',
@@ -365,13 +370,14 @@ export function getAssignmentsForMonth(
   }
 
   const dtos: AssignmentDto[] = assignments.map((a) => {
-    const max = maxMembersForSchedule(scheduleById.get(a.scheduleId));
+    const schedule = scheduleById.get(a.scheduleId);
+    const max = maxMembersForSchedule(schedule);
     return {
       id: a.id,
       scheduleId: a.scheduleId,
       date: scheduleDateMap.get(a.scheduleId) ?? '',
       groupNumber: a.groupNumber,
-      gradeGroup: assignmentGradeGroup(a.memberIds.length, a.groupNumber),
+      gradeGroup: assignmentGradeGroup(schedule, a.memberIds.length, a.groupNumber),
       members: a.memberIds.map((mid) => ({
         id: mid,
         name: memberMap.get(mid)?.name ?? 'Unknown',
@@ -408,7 +414,7 @@ function withPlaceholderGroups(dtos: AssignmentDto[], schedules: Schedule[]): As
         scheduleId: schedule.id,
         date: schedule.date,
         groupNumber,
-        gradeGroup: assignmentGradeGroup(0, groupNumber),
+        gradeGroup: assignmentGradeGroup(schedule, 0, groupNumber),
         members: [],
         vacantSlots: maxMembersForSchedule(schedule),
       });
@@ -455,7 +461,7 @@ export function unassignMember(
     scheduleId: updated.scheduleId,
     date,
     groupNumber: updated.groupNumber,
-    gradeGroup: assignmentGradeGroup(updated.memberIds.length, updated.groupNumber),
+    gradeGroup: assignmentGradeGroup(schedule, updated.memberIds.length, updated.groupNumber),
     members: updated.memberIds.map((mid) => {
       const m = memberRepo.findById(mid);
       return {
@@ -515,7 +521,7 @@ export function createAssignmentGroup(
     scheduleId: created.scheduleId,
     date: schedule.date,
     groupNumber: created.groupNumber,
-    gradeGroup: assignmentGradeGroup(created.memberIds.length, created.groupNumber),
+    gradeGroup: assignmentGradeGroup(schedule, created.memberIds.length, created.groupNumber),
     members: [
       {
         id: newMember.id,
@@ -644,7 +650,7 @@ export function assignToVacantSlot(
     scheduleId: updated.scheduleId,
     date,
     groupNumber: updated.groupNumber,
-    gradeGroup: assignmentGradeGroup(updated.memberIds.length, updated.groupNumber),
+    gradeGroup: assignmentGradeGroup(schedule, updated.memberIds.length, updated.groupNumber),
     members: updated.memberIds.map((mid) => ({
       id: mid,
       name: memberLookup.get(mid)?.name ?? 'Unknown',

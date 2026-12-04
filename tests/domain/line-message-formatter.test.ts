@@ -30,7 +30,7 @@ function makeMember(
 
 function makeSchedule(
   date: string,
-  opts: { isEvent?: boolean; isEbt?: boolean; isSplitClass?: boolean; splitType?: SplitType | null; eventNameJa?: string | null; eventNameEn?: string | null } = {},
+  opts: { isEvent?: boolean; isEbt?: boolean; isSplitClass?: boolean; splitType?: SplitType | null; eventNameJa?: string | null; eventNameEn?: string | null; leaderCount?: 3 | 4 } = {},
 ): Schedule {
   return Schedule.reconstruct({
     id: createScheduleId(),
@@ -42,6 +42,7 @@ function makeSchedule(
     splitType: opts.splitType ?? null,
     eventNameJa: opts.eventNameJa ?? null,
     eventNameEn: opts.eventNameEn ?? null,
+    leaderCount: opts.leaderCount ?? 3,
     year: 2025,
   });
 }
@@ -63,6 +64,42 @@ describe('formatLineMessage', () => {
       const result = formatLineMessage([assignment], [schedule], members, 2026, 3, 'ja');
       expect(result).toContain('Alice・Bob・Charlie');
       expect(result).not.toContain('グループ');
+    });
+
+    it('displays 4 members for 4-leader combined day (ja)', () => {
+      const m1 = makeMember('Alice');
+      const m2 = makeMember('Bob');
+      const m3 = makeMember('Charlie');
+      const m4 = makeMember('Diana');
+      const schedule = makeSchedule('2026-03-01', { isEvent: true, leaderCount: 4 });
+      const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id, m3.id, m4.id]);
+
+      const members = new Map<MemberId, Member>([
+        [m1.id, m1],
+        [m2.id, m2],
+        [m3.id, m3],
+        [m4.id, m4],
+      ]);
+
+      const result = formatLineMessage([assignment], [schedule], members, 2026, 3, 'ja');
+      expect(result).toContain('  Alice・Bob・Charlie・Diana');
+    });
+
+    it('displays (未定) for 4th vacant slot when 3 of 4 are assigned (ja)', () => {
+      const m1 = makeMember('Alice');
+      const m2 = makeMember('Bob');
+      const m3 = makeMember('Charlie');
+      const schedule = makeSchedule('2026-03-01', { leaderCount: 4 });
+      const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id, m3.id]);
+
+      const members = new Map<MemberId, Member>([
+        [m1.id, m1],
+        [m2.id, m2],
+        [m3.id, m3],
+      ]);
+
+      const result = formatLineMessage([assignment], [schedule], members, 2026, 3, 'ja');
+      expect(result).toContain('  Alice・Bob・Charlie・(未定)');
     });
 
     it('displays member names without group label (en)', () => {

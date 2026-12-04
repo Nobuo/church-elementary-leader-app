@@ -176,6 +176,19 @@ describe('Schedule', () => {
     expect(reconstructed.eventNameJa).toBe('クリスマス会');
     expect(reconstructed.eventNameEn).toBe('Christmas Party');
   });
+
+  it('creates with leaderCount defaulting to 3 and updates via setLeaderCount', () => {
+    const result = Schedule.create('2026-04-05');
+    if (!result.ok) throw new Error('should succeed');
+    expect(result.value.leaderCount).toBe(3);
+
+    const four = result.value.setLeaderCount(4);
+    expect(four.leaderCount).toBe(4);
+    expect(four).not.toBe(result.value);
+
+    const three = four.setLeaderCount(3);
+    expect(three.leaderCount).toBe(3);
+  });
 });
 
 describe('getSundaysInMonth', () => {

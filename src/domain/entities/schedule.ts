@@ -3,6 +3,7 @@ import { Result, ok, err } from '@shared/result';
 import { getFiscalYear } from '@domain/value-objects/fiscal-year';
 
 export type SplitType = 'standard' | 'senior_discussion';
+export type LeaderCount = 3 | 4;
 
 export interface ScheduleProps {
   readonly id: ScheduleId;
@@ -14,6 +15,7 @@ export interface ScheduleProps {
   readonly splitType: SplitType | null;
   readonly eventNameJa: string | null;
   readonly eventNameEn: string | null;
+  readonly leaderCount?: LeaderCount;
   readonly year: number; // 年度
 }
 
@@ -27,6 +29,7 @@ export class Schedule {
   readonly splitType: SplitType | null;
   readonly eventNameJa: string | null;
   readonly eventNameEn: string | null;
+  readonly leaderCount: LeaderCount;
   readonly year: number;
 
   private constructor(props: ScheduleProps) {
@@ -39,6 +42,7 @@ export class Schedule {
     this.splitType = props.splitType;
     this.eventNameJa = props.eventNameJa;
     this.eventNameEn = props.eventNameEn;
+    this.leaderCount = props.leaderCount ?? 3;
     this.year = props.year;
   }
 
@@ -63,6 +67,7 @@ export class Schedule {
         splitType: null,
         eventNameJa: null,
         eventNameEn: null,
+        leaderCount: 3,
         year: getFiscalYear(d),
       }),
     );
@@ -121,6 +126,13 @@ export class Schedule {
     return new Schedule({
       ...this,
       splitType: type,
+    });
+  }
+
+  setLeaderCount(count: LeaderCount): Schedule {
+    return new Schedule({
+      ...this,
+      leaderCount: count,
     });
   }
 }
