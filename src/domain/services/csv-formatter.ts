@@ -6,8 +6,8 @@ import { MemberId, ScheduleId } from '@shared/types';
 type Lang = 'ja' | 'en';
 
 const headers: Record<Lang, string[]> = {
-  ja: ['日付', 'イベント日', '分級', 'グループ番号', 'メンバー1', 'メンバー1言語', 'メンバー2', 'メンバー2言語', 'メンバー3', 'メンバー3言語'],
-  en: ['Date', 'Event Day', 'Split Class', 'Group', 'Member 1', 'Member 1 Language', 'Member 2', 'Member 2 Language', 'Member 3', 'Member 3 Language'],
+  ja: ['日付', 'イベント日', '分級', 'グループ番号', 'メンバー1', 'メンバー1言語', 'メンバー2', 'メンバー2言語', 'メンバー3', 'メンバー3言語', 'メンバー4', 'メンバー4言語'],
+  en: ['Date', 'Event Day', 'Split Class', 'Group', 'Member 1', 'Member 1 Language', 'Member 2', 'Member 2 Language', 'Member 3', 'Member 3 Language', 'Member 4', 'Member 4 Language'],
 };
 
 function escapeCsvField(field: string): string {
@@ -56,8 +56,8 @@ export function formatCsv(
       String(assignment.groupNumber),
     ];
 
-    const maxMembers = schedule?.isSplitClass ? 2 : 3;
-    for (let i = 0; i < 3; i++) {
+    const maxMembers = schedule?.isSplitClass ? 2 : (schedule?.leaderCount ?? 3);
+    for (let i = 0; i < 4; i++) {
       const m = i < assignment.memberIds.length ? members.get(assignment.memberIds[i]) : undefined;
       const isVacant = !m && i < maxMembers;
       fields.push(escapeCsvField(m?.name ?? (isVacant ? (lang === 'ja' ? '(未定)' : '(TBD)') : '')));

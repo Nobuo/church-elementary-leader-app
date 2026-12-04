@@ -12,6 +12,7 @@ import { migration009 } from './009-schedule-ebt.js';
 import { migration010 } from './010-event-name.js';
 import { migration011 } from './011-nullable-member-slots.js';
 import { migration012 } from './012-member-notes.js';
+import { migration013 } from './013-combined-leader-count.js';
 
 export type { Migration } from './migration.js';
 
@@ -28,6 +29,7 @@ export const migrations: Migration[] = [
   migration010,
   migration011,
   migration012,
+  migration013,
 ];
 
 export function runMigrations(db: AppDatabase): void {

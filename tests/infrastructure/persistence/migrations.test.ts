@@ -154,6 +154,21 @@ describe('Migration up/down roundtrip', () => {
     expect(getColumnNames(db, 'schedules')).toContain('event_name_en');
   });
 
+  it('013: leader_count と member_id_4 カラムを追加・除去・再追加できる', () => {
+    db = createTestDb();
+    runMigrations(db);
+    expect(getColumnNames(db, 'schedules')).toContain('leader_count');
+    expect(getColumnNames(db, 'assignments')).toContain('member_id_4');
+
+    rollbackMigrations(db, 12);
+    expect(getColumnNames(db, 'schedules')).not.toContain('leader_count');
+    expect(getColumnNames(db, 'assignments')).not.toContain('member_id_4');
+
+    runMigrations(db);
+    expect(getColumnNames(db, 'schedules')).toContain('leader_count');
+    expect(getColumnNames(db, 'assignments')).toContain('member_id_4');
+  });
+
   it('004/005: データが入っている状態でもロールバック・復元できる', () => {
     db = createTestDb();
     runMigrations(db);
@@ -198,7 +213,7 @@ describe('rollbackMigrations', () => {
   it('指定バージョンまでロールバックする', () => {
     db = createTestDb();
     runMigrations(db);
-    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 
     rollbackMigrations(db, 3);
     expect(getAppliedVersions(db)).toEqual([1, 2, 3]);
@@ -224,7 +239,7 @@ describe('rollbackMigrations', () => {
     expect(getAppliedVersions(db)).toEqual([]);
 
     runMigrations(db);
-    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(getTableNames(db)).toContain('members');
     expect(getTableNames(db)).toContain('schedules');
     expect(getTableNames(db)).toContain('assignments');
@@ -234,11 +249,11 @@ describe('rollbackMigrations', () => {
     db = createTestDb();
     runMigrations(db);
 
-    rollbackMigrations(db, 12);
-    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-
     rollbackMigrations(db, 13);
-    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+
+    rollbackMigrations(db, 14);
+    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
 });
 
@@ -266,7 +281,7 @@ describe('handleMigrateTarget', () => {
     delete process.env.DB_MIGRATE_TARGET;
 
     handleMigrateTarget(db);
-    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(getAppliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
 
   it('無効な値でエラーをthrow', () => {

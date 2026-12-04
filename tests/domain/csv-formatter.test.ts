@@ -30,7 +30,7 @@ function makeMember(
 
 function makeSchedule(
   date: string,
-  opts: { isEvent?: boolean; isSplitClass?: boolean; eventNameJa?: string | null; eventNameEn?: string | null } = {},
+  opts: { isEvent?: boolean; isSplitClass?: boolean; eventNameJa?: string | null; eventNameEn?: string | null; leaderCount?: 3 | 4 } = {},
 ): Schedule {
   return Schedule.reconstruct({
     id: createScheduleId(),
@@ -42,6 +42,7 @@ function makeSchedule(
     splitType: null,
     eventNameJa: opts.eventNameJa ?? null,
     eventNameEn: opts.eventNameEn ?? null,
+    leaderCount: opts.leaderCount ?? 3,
     year: 2025,
   });
 }
@@ -165,8 +166,25 @@ describe('formatCsv', () => {
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
     const fields = dataLine.split(',');
-    // 最後の2項目（メンバー3の名前と言語）は空になるはず
+    // 最後の2項目（メンバー4の名前と言語）は空になるはず
     expect(fields[fields.length - 1]).toBe('');
     expect(fields[fields.length - 2]).toBe('');
+  });
+
+  it('outputs 4 members for 4-leader combined day assignment', () => {
+    const m1 = makeMember('Alice');
+    const m2 = makeMember('Bob');
+    const m3 = makeMember('Charlie');
+    const m4 = makeMember('Diana');
+    const schedule = makeSchedule('2026-03-01', { isEvent: true, leaderCount: 4 });
+    const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id, m3.id, m4.id]);
+    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2], [m3.id, m3], [m4.id, m4]]);
+
+    const csv = formatCsv([assignment], [schedule], members, 'en');
+    const dataLine = csv.split('\n')[1];
+    expect(dataLine).toContain('Alice');
+    expect(dataLine).toContain('Bob');
+    expect(dataLine).toContain('Charlie');
+    expect(dataLine).toContain('Diana');
   });
 });

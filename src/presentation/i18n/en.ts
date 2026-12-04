@@ -51,6 +51,9 @@ export const en = {
     splitClassDay: 'Split Class',
     splitTypeStandard: 'Grades 1-3 / 4-6',
     splitTypeSeniorDiscussion: 'Grades 1-4 / 5-6',
+    leaderCount: 'Leader count',
+    leaderCount3: '3 leaders',
+    leaderCount4: '4 leaders',
   },
   assignments: {
     title: 'Assignment Results',

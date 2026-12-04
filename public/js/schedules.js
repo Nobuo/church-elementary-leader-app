@@ -47,11 +47,18 @@ function renderScheduleCards(schedules, options = {}) {
       s.isEvent ? t('eventDay') : '',
       s.isEbt ? t('ebtDay') : '',
       s.isSplitClass ? t('splitClassDay') : '',
+      !s.isSplitClass && !s.isExcluded && s.leaderCount === 4 ? t('leaderCount4') : '',
     ].filter(Boolean).join(' / ');
     const splitTypeSelect = s.isSplitClass && !s.isExcluded
       ? `<select class="split-type-select" data-action="set-split-type" data-id="${escapeHtml(s.id)}">
           <option value="standard" ${(s.splitType || 'standard') === 'standard' ? 'selected' : ''}>${t('splitTypeStandard')}</option>
           <option value="senior_discussion" ${s.splitType === 'senior_discussion' ? 'selected' : ''}>${t('splitTypeSeniorDiscussion')}</option>
+        </select>`
+      : '';
+    const leaderCountSelect = !s.isSplitClass && !s.isExcluded
+      ? `<select class="leader-count-select" data-action="set-leader-count" data-id="${escapeHtml(s.id)}" aria-label="${t('leaderCount')}">
+          <option value="3" ${(s.leaderCount || 3) === 3 ? 'selected' : ''}>${t('leaderCount3')}</option>
+          <option value="4" ${s.leaderCount === 4 ? 'selected' : ''}>${t('leaderCount4')}</option>
         </select>`
       : '';
     const eventNameInputs = s.isEvent && !s.isExcluded
@@ -77,6 +84,7 @@ function renderScheduleCards(schedules, options = {}) {
           ${t('splitClass')}
         </button>
         ${splitTypeSelect}
+        ${leaderCountSelect}
       </div>
       ${eventNameInputs}
     </div>`;
@@ -132,9 +140,15 @@ function bindScheduleInteractions(containerId) {
   });
 
   document.getElementById(containerId)?.addEventListener('change', (e) => {
-    const select = e.target.closest('select[data-action="set-split-type"]');
-    if (!select) return;
-    setSplitType(select.dataset.id, select.value);
+    const splitSelect = e.target.closest('select[data-action="set-split-type"]');
+    if (splitSelect) {
+      setSplitType(splitSelect.dataset.id, splitSelect.value);
+      return;
+    }
+    const leaderCountSelect = e.target.closest('select[data-action="set-leader-count"]');
+    if (leaderCountSelect) {
+      setLeaderCount(leaderCountSelect.dataset.id, Number(leaderCountSelect.value));
+    }
   });
 
   document.getElementById(containerId)?.addEventListener('focusout', (e) => {
@@ -239,6 +253,15 @@ async function saveEventName(id, container) {
 async function setSplitType(id, splitType) {
   try {
     await API.post(`/api/schedules/${id}/split-type`, { splitType });
+    loadSchedules();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function setLeaderCount(id, leaderCount) {
+  try {
+    await API.post(`/api/schedules/${id}/leader-count`, { leaderCount });
     loadSchedules();
   } catch (e) {
     alert(e.message);

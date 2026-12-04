@@ -1,6 +1,6 @@
 import { Result, ok } from '@shared/result';
 import { asScheduleId } from '@shared/types';
-import { Schedule, getSundaysInMonth, SplitType } from '@domain/entities/schedule';
+import { Schedule, getSundaysInMonth, SplitType, LeaderCount } from '@domain/entities/schedule';
 import { ScheduleRepository } from '@domain/repositories/schedule-repository';
 
 export interface ScheduleDto {
@@ -13,11 +13,12 @@ export interface ScheduleDto {
   splitType: SplitType | null;
   eventNameJa: string | null;
   eventNameEn: string | null;
+  leaderCount: LeaderCount;
   year: number;
 }
 
 function toScheduleDto(s: Schedule): ScheduleDto {
-  return { id: s.id, date: s.date, isExcluded: s.isExcluded, isEvent: s.isEvent, isEbt: s.isEbt, isSplitClass: s.isSplitClass, splitType: s.splitType, eventNameJa: s.eventNameJa, eventNameEn: s.eventNameEn, year: s.year };
+  return { id: s.id, date: s.date, isExcluded: s.isExcluded, isEvent: s.isEvent, isEbt: s.isEbt, isSplitClass: s.isSplitClass, splitType: s.splitType, eventNameJa: s.eventNameJa, eventNameEn: s.eventNameEn, leaderCount: s.leaderCount, year: s.year };
 }
 
 interface GenerateScheduleBatchResult {
@@ -146,6 +147,20 @@ export function updateSplitType(
   if (!schedule.isSplitClass) return { ok: false, error: 'Schedule is not a split class day' };
 
   const updated = schedule.setSplitType(splitType);
+  scheduleRepo.save(updated);
+  return ok(toScheduleDto(updated));
+}
+
+export function updateLeaderCount(
+  scheduleId: string,
+  leaderCount: LeaderCount,
+  scheduleRepo: ScheduleRepository,
+): Result<ScheduleDto> {
+  const schedule = scheduleRepo.findById(asScheduleId(scheduleId));
+  if (!schedule) return { ok: false, error: 'Schedule not found' };
+  if (schedule.isSplitClass) return { ok: false, error: 'Cannot set leaderCount on a split class day' };
+
+  const updated = schedule.setLeaderCount(leaderCount);
   scheduleRepo.save(updated);
   return ok(toScheduleDto(updated));
 }

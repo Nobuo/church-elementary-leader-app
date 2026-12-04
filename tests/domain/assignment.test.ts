@@ -17,15 +17,15 @@ describe('Assignment', () => {
     it('throws when given 0 members', () => {
       const scheduleId = createScheduleId();
       expect(() => Assignment.createPartial(scheduleId, 1, [])).toThrow(
-        'Assignment requires 1 to 3 members',
+        'Assignment requires 1 to 4 members',
       );
     });
 
-    it('throws when given 4 members', () => {
+    it('throws when given 5 members', () => {
       const scheduleId = createScheduleId();
-      const ids = ['m1', 'm2', 'm3', 'm4'].map(asMemberId);
+      const ids = ['m1', 'm2', 'm3', 'm4', 'm5'].map(asMemberId);
       expect(() => Assignment.createPartial(scheduleId, 1, ids)).toThrow(
-        'Assignment requires 1 to 3 members',
+        'Assignment requires 1 to 4 members',
       );
     });
   });
@@ -52,18 +52,27 @@ describe('Assignment', () => {
       expect(assignment.memberIds.length).toBe(3);
     });
 
+    it('creates an assignment with 4 members', () => {
+      const scheduleId = createScheduleId();
+      const ids = ['m1', 'm2', 'm3', 'm4'].map(asMemberId);
+
+      const assignment = Assignment.create(scheduleId, 1, ids);
+      expect(assignment.memberIds).toEqual(ids);
+      expect(assignment.memberIds.length).toBe(4);
+    });
+
     it('throws when given 1 member', () => {
       const scheduleId = createScheduleId();
       expect(() => Assignment.create(scheduleId, 1, [asMemberId('m1')])).toThrow(
-        'Assignment requires 2 or 3 members',
+        'Assignment requires 2 to 4 members',
       );
     });
 
-    it('throws when given 4 members', () => {
+    it('throws when given 5 members', () => {
       const scheduleId = createScheduleId();
-      const ids = ['m1', 'm2', 'm3', 'm4'].map(asMemberId);
+      const ids = ['m1', 'm2', 'm3', 'm4', 'm5'].map(asMemberId);
       expect(() => Assignment.create(scheduleId, 1, ids)).toThrow(
-        'Assignment requires 2 or 3 members',
+        'Assignment requires 2 to 4 members',
       );
     });
   });
