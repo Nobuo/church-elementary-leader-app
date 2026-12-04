@@ -47,6 +47,14 @@ Node.js 24.15.0 / pnpm 12.10.1をmise・packageManager・CIで固定します。
    通常の依存更新と同じ検証を行い、理由をPRに記載します。7日経過後は例外を削除します。`minimumReleaseAge: 0`、ワイルドカード例外、全ビルドスクリプトの許可は使いません。
 5. 次の週次監査かActionsの手動実行でIssueの状態を確認します。
 
+## 2026-12-05の依存脆弱性対応
+
+週次セキュリティ監査で検出した`cross-spawn`の脆弱性（[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)、[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh)、[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)）に対し、脆弱な`>=7.0.0 <7.1.1`を`7.1.2`へ置き換えて修正します。
+修正版は`2026-11-29 03:57:00.653 UTC`公開のため、公開後7日未満の例外として`minimumReleaseAgeExclude`に`cross-spawn@7.1.2`のみを追加します。
+公式npmの配布元は`https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz`、integrityは`sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==`で、Takumi Guard経由のメタデータと一致することを確認しています。
+**2026-12-06 03:57:01 UTC（12:57:01 JST）以降**、公開後7日を経過したらこの例外を削除します。
+併せて、公開後7日を経過した`body-parser@2.4.0`の`minimumReleaseAgeExclude`を削除しました。
+
 ## 2026-10-26の依存脆弱性対応
 
 定期CIで検出した[body-parserのDoS脆弱性](https://github.com/advisories/GHSA-27r3-jxmh-p828)

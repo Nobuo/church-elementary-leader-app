@@ -2,9 +2,10 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-# GHSA-27r3-jxmh-p828: 2026-10-29 11:39:39 UTC以降に例外を削除する。
+# GHSA-ghv9-86vm-4v8m / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f:
+# 2026-12-06 03:57:01 UTC以降に例外を削除する。
 minimumReleaseAgeExclude:
-  - body-parser@2.4.0
+  - cross-spawn@7.1.2
 trustPolicy: no-downgrade
 trustLockfile: false
 blockExoticSubdeps: true
@@ -35,3 +36,6 @@ overrides:
   postcss: ^8.5.18
   # GHSA-587h-7wmj-h5pm: Windowsのlaunch-editor経由の問題を修正。
   "vite@>=8.3.0 <8.3.3": 8.3.3
+  # GHSA-ghv9-86vm-4v8m / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f:
+  # Windowsでのバッチファイル・引数・コマンドインジェクションを修正。
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
