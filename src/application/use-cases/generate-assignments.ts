@@ -80,7 +80,8 @@ export function generateMonthlyAssignments(
   }
 
   const members = memberRepo.findAll(true);
-  if (members.length < 3) {
+  const autoAssignMembers = members.filter((m) => !m.excludeFromAutoAssign);
+  if (autoAssignMembers.length < 3) {
     return err('Not enough active members (need at least 3)');
   }
 

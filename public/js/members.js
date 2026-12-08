@@ -30,7 +30,7 @@ function renderMembers() {
       <td>${m.sameGenderOnly ? t('yes') : t('no')}</td>
       <td>${spouse ? escapeHtml(spouse.name) : '-'}</td>
       <td>${datesLabel}</td>
-      <td class="${m.isActive ? 'status-active' : 'status-inactive'}">${m.isActive ? t('active') : t('inactive')}</td>
+      <td class="${m.isActive ? 'status-active' : 'status-inactive'}">${m.isActive ? t('active') : t('inactive')}${m.excludeFromAutoAssign ? ` <span class="badge-manual-only">${t('manualOnly')}</span>` : ''}</td>
       <td>
         <button class="btn-small" data-action="edit" data-id="${escapeHtml(m.id)}">${t('edit')}</button>
         ${m.isActive
@@ -71,6 +71,7 @@ function openMemberForm(member) {
   document.getElementById('form-grade').value = member?.gradeGroup || 'LOWER';
   document.getElementById('form-type').value = member?.memberType || 'PARENT_SINGLE';
   document.getElementById('form-same-gender').checked = member?.sameGenderOnly || false;
+  document.getElementById('form-exclude-auto-assign').checked = member?.excludeFromAutoAssign || false;
 
   // 配偶者ドロップダウンを埋める。PARENT_COUPLE か、配偶者未設定のメンバーのみ
   const spouseSelect = document.getElementById('form-spouse');
@@ -172,6 +173,7 @@ document.getElementById('member-form')?.addEventListener('submit', async (e) => 
     gradeGroup: document.getElementById('form-grade').value,
     memberType: document.getElementById('form-type').value,
     sameGenderOnly: document.getElementById('form-same-gender').checked,
+    excludeFromAutoAssign: document.getElementById('form-exclude-auto-assign').checked,
     spouseId: document.getElementById('form-spouse').value || null,
     availableDates: getSelectedDates(),
   };

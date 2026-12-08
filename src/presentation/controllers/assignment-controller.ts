@@ -15,17 +15,7 @@ import {
   getAssignmentsForMonth,
 } from '@application/use-cases/generate-assignments';
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
-import { MemberType } from '@domain/value-objects/member-type';
-import {
-  checkSameGenderGroup,
-  checkSpouseSameGroupMulti,
-  checkLanguageBalanceGroup,
-  checkMonthlyDuplicate,
-  checkMinInterval,
-} from '@domain/services/constraint-checker';
-import { Language } from '@domain/value-objects/language';
-import { GradeGroup } from '@domain/value-objects/grade-group';
-import { getFiscalYear } from '@domain/value-objects/fiscal-year';
+import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
 import { formatCsv } from '@domain/services/csv-formatter';
 import { formatLineMessage } from '@domain/services/line-message-formatter';
 
@@ -176,122 +166,13 @@ export function createAssignmentController(
     }
     if (!isValidDateString(date)) { res.status(400).json({ error: 'Invalid date format' }); return; }
 
-    // スケジュールのフラグを確認する
-    const schedule = scheduleRepo.findByDate(date);
-    const isEventDay = schedule?.isEvent ?? false;
-    const isEbtDay = schedule?.isEbt ?? false;
-    const isSplitClass = schedule?.isSplitClass ?? false;
-
-    const activeMembers = memberRepo.findAll(true);
     const partnerIds = partnerId ? partnerId.split(',').filter(Boolean) : [];
-    const partners = partnerIds
-      .map((id) => memberRepo.findById(id as MemberId))
-      .filter((m): m is Member => m !== null);
-
-    // 回数と間隔の確認に使う年度データを取得する
-    const fiscalYear = getFiscalYear(new Date(date));
-    const allFiscalYearSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
-    const allScheduleIds = allFiscalYearSchedules.map((s) => s.id);
-    const allAssignments = assignmentRepo.findByScheduleIds(allScheduleIds);
-
-    // 月内の割り当て（現在の割り当てを除く）
-    const scheduleMonth = new Date(date).getMonth() + 1;
-    const scheduleYear = new Date(date).getFullYear();
-    const monthSchedules = scheduleRepo.findByMonth(scheduleYear, scheduleMonth);
-    const monthScheduleIds = monthSchedules.map((s) => s.id);
-    const monthAssignments = assignmentRepo.findByScheduleIds(monthScheduleIds);
-
-    // 間隔確認用のスケジュール日付マップ
-    const scheduleDateMap = new Map<string, string>();
-    for (const s of allFiscalYearSchedules) {
-      scheduleDateMap.set(s.id, s.date);
-    }
-
-    // 年度内の割り当て回数マップ
-    const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear);
-    const activeCounts = activeMembers.map((m) => countMap.get(m.id) ?? 0);
-    const avgCount = activeCounts.length > 0
-      ? activeCounts.reduce((a, b) => a + b, 0) / activeCounts.length
-      : 0;
-
-    const candidates = activeMembers
-      .filter((m) => !excludeIds.includes(m.id))
-      .map((m) => {
-        const exclusionWarnings: string[] = [];
-
-        if (!m.isAvailableOn(date)) exclusionWarnings.push('unavailableDate');
-        if (isEventDay && m.memberType === MemberType.HELPER) exclusionWarnings.push('helperOnEventDay');
-
-        if (isEbtDay && m.language === Language.ENGLISH) {
-          let hasNonEbtDate = true;
-          if (m.availableDates && m.availableDates.length > 0) {
-            hasNonEbtDate = allFiscalYearSchedules.some(
-              (s) => s.date !== date && !s.isExcluded && !s.isEbt && m.isAvailableOn(s.date),
-            );
-          }
-          if (hasNonEbtDate) exclusionWarnings.push('ebtEnglish');
-        }
-
-        if (role && (role === GradeGroup.UPPER || role === GradeGroup.LOWER)) {
-          const isAllowedRole = m.gradeGroup === role || (isSplitClass && m.language === Language.BOTH);
-          if (!isAllowedRole) exclusionWarnings.push('gradeGroupMismatch');
-        }
-
-        return { member: m, exclusionWarnings };
-      })
-      .filter((entry) => includeNonRecommended || entry.exclusionWarnings.length === 0)
-      .map(({ member: m, exclusionWarnings }) => {
-        const warnings: string[] = [...exclusionWarnings];
-
-        // 相手メンバーとのグループ制約を確認する
-        if (partners.length > 0) {
-          const group = [m, ...partners];
-          if (checkLanguageBalanceGroup(group)) warnings.push('language');
-          if (checkSameGenderGroup(group)) warnings.push('sameGender');
-          if (checkSpouseSameGroupMulti(group)) warnings.push('spouse');
-        }
-
-        // 月内重複
-        if (checkMonthlyDuplicate(m.id, monthAssignments)) warnings.push('monthlyDuplicate');
-
-        // 最小間隔
-        if (checkMinInterval(m.id, date, allAssignments, scheduleDateMap)) warnings.push('minInterval');
-
-        // 分級日のクラス別言語カバー
-        // 近似判定: ここでは1日全体の割り当て情報がないため、すべての
-        // BOTH以外の候補に警告する。実際にBOTH以外へ置き換えると、
-        // 必要なBOTH人数2名を下回る可能性がある。
-        if (isSplitClass && m.language !== Language.BOTH) {
-          warnings.push('classLanguageCoverage');
-        }
-
-        // 割り当て回数過多
-        const count = countMap.get(m.id) ?? 0;
-        if (avgCount > 0 && count > avgCount) warnings.push('excessiveCount');
-
-        // 学年グループ不一致
-        const isCrossover = role ? m.gradeGroup !== role : false;
-        if (isCrossover && !warnings.includes('gradeGroupMismatch')) warnings.push('gradeGroupMismatch');
-
-        return {
-          id: m.id,
-          name: m.name,
-          notes: m.notes,
-          count,
-          warnings,
-          recommended: warnings.length === 0,
-          gradeGroup: m.gradeGroup,
-          isCrossover,
-          hiddenByDefault: exclusionWarnings.length > 0,
-        };
-      });
-
-    // 並び順: 推奨候補を先に、その後は回数の少ない順
-    candidates.sort((a, b) => {
-      if (a.recommended !== b.recommended) return a.recommended ? -1 : 1;
-      if (a.warnings.length !== b.warnings.length) return a.warnings.length - b.warnings.length;
-      return a.count - b.count;
-    });
+    const candidates = getAssignmentCandidates(
+      { date, excludeIds, partnerIds, role, includeNonRecommended },
+      memberRepo,
+      scheduleRepo,
+      assignmentRepo,
+    );
 
     res.json(candidates);
   });

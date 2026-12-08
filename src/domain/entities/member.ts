@@ -17,10 +17,12 @@ export interface MemberProps {
   readonly spouseId: MemberId | null;
   readonly availableDates: readonly string[] | null; // ISO形式の日付文字列
   readonly isActive: boolean;
+  readonly excludeFromAutoAssign: boolean;
 }
 
-export type CreateMemberInput = Omit<MemberProps, 'id' | 'isActive' | 'notes'> & {
+export type CreateMemberInput = Omit<MemberProps, 'id' | 'isActive' | 'notes' | 'excludeFromAutoAssign'> & {
   readonly notes?: string;
+  readonly excludeFromAutoAssign?: boolean;
 };
 
 export class Member {
@@ -35,6 +37,7 @@ export class Member {
   readonly spouseId: MemberId | null;
   readonly availableDates: readonly string[] | null;
   readonly isActive: boolean;
+  readonly excludeFromAutoAssign: boolean;
 
   private constructor(props: MemberProps) {
     this.id = props.id;
@@ -48,6 +51,7 @@ export class Member {
     this.spouseId = props.spouseId;
     this.availableDates = props.availableDates;
     this.isActive = props.isActive;
+    this.excludeFromAutoAssign = props.excludeFromAutoAssign;
   }
 
   static create(input: CreateMemberInput): Result<Member> {
@@ -73,12 +77,18 @@ export class Member {
         notes,
         id: createMemberId(),
         isActive: true,
+        excludeFromAutoAssign: input.excludeFromAutoAssign ?? false,
       }),
     );
   }
 
-  static reconstruct(props: MemberProps): Member {
-    return new Member(props);
+  static reconstruct(
+    props: Omit<MemberProps, 'excludeFromAutoAssign'> & { readonly excludeFromAutoAssign?: boolean },
+  ): Member {
+    return new Member({
+      ...props,
+      excludeFromAutoAssign: props.excludeFromAutoAssign ?? false,
+    });
   }
 
   update(changes: Partial<Omit<MemberProps, 'id'>>): Result<Member> {
@@ -131,6 +141,7 @@ export class Member {
       spouseId: this.spouseId,
       availableDates: this.availableDates,
       isActive: this.isActive,
+      excludeFromAutoAssign: this.excludeFromAutoAssign,
     };
   }
 }

@@ -1,0 +1,28 @@
+name: LeaderApp
+options:
+  bundleIdPrefix: com.nobuo
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  LeaderMCPCore:
+    path: ../LeaderMCPCore
+targets:
+  LeaderApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: .
+        excludes:
+          - project.yml
+          - Info.plist
+    info:
+      path: Info.plist
+    dependencies:
+      - package: LeaderMCPCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nobuo.church-elementary-leader-app
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
