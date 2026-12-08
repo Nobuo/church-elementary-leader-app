@@ -156,7 +156,7 @@ export function checkExcessiveCount(
   totalSlots: number,
 ): ConstraintViolation[] {
   const violations: ConstraintViolation[] = [];
-  const activeMembers = members.filter((m) => m.isActive);
+  const activeMembers = members.filter((m) => m.isActive && !m.excludeFromAutoAssign);
   if (activeMembers.length === 0 || totalSlots === 0) return violations;
 
   const expectedCount = totalSlots / activeMembers.length;

@@ -1,0 +1,436 @@
+import Foundation
+import Observation
+import LeaderMCPCore
+
+@MainActor
+@Observable
+final class AppState {
+    private static let endpointKey = "mcp_endpoint_url"
+    private static let languageKey = "app_language"
+
+    var endpointURLString: String {
+        didSet { UserDefaults.standard.set(endpointURLString, forKey: Self.endpointKey) }
+    }
+    var authToken: String {
+        didSet { KeychainStore.saveToken(authToken) }
+    }
+    var language: String {
+        didSet { UserDefaults.standard.set(language, forKey: Self.languageKey) }
+    }
+
+    var selectedYear: Int
+    var selectedMonth: Int
+
+    var members: [MemberDTO] = []
+    var schedules: [ScheduleDTO] = []
+    var assignments: [AssignmentDTO] = []
+    var violations: [ConstraintViolationDTO] = []
+    var assignmentCounts: AssignmentCountsResponseDTO?
+    var historyEntries: [HistoryEntryDTO] = []
+    var lineMessage: String = ""
+
+    var isLoading = false
+    var isOfflineFallback = false
+    var lastError: String?
+    var connectionStatusMessage: String?
+
+    private let cache = LocalCache()
+
+    init() {
+        let now = Date()
+        let cal = Calendar.current
+        self.selectedYear = cal.component(.year, from: now)
+        self.selectedMonth = cal.component(.month, from: now)
+        self.endpointURLString = UserDefaults.standard.string(forKey: Self.endpointKey) ?? "http://192.168.1.10:3000/mcp"
+        self.authToken = KeychainStore.loadToken()
+        self.language = UserDefaults.standard.string(forKey: Self.languageKey) ?? "ja"
+        loadCachedData()
+    }
+
+    var isJapanese: Bool { language == "ja" }
+
+    var currentFiscalYear: Int {
+        selectedMonth >= 4 ? selectedYear : selectedYear - 1
+    }
+
+    func makeClient() throws -> MCPClient {
+        try MCPClient(endpointString: endpointURLString, authToken: authToken)
+    }
+
+    func shiftMonth(by delta: Int) {
+        var comps = DateComponents()
+        comps.year = selectedYear
+        comps.month = selectedMonth
+        comps.day = 1
+        let cal = Calendar.current
+        if let base = cal.date(from: comps),
+           let shifted = cal.date(byAdding: .month, value: delta, to: base) {
+            selectedYear = cal.component(.year, from: shifted)
+            selectedMonth = cal.component(.month, from: shifted)
+        }
+        loadCachedMonthData()
+    }
+
+    // MARK: - Cache
+
+    private func monthKey(_ prefix: String) -> String {
+        "\(prefix)_\(selectedYear)_\(selectedMonth)"
+    }
+
+    private func loadCachedData() {
+        if let cachedMembers = cache.load([MemberDTO].self, forKey: "members_all") {
+            members = cachedMembers
+        }
+        loadCachedMonthData()
+    }
+
+    private func loadCachedMonthData() {
+        schedules = cache.load([ScheduleDTO].self, forKey: monthKey("schedules")) ?? []
+        if let cachedAssignments = cache.load(AssignmentsResponseDTO.self, forKey: monthKey("assignments")) {
+            assignments = cachedAssignments.assignments
+            violations = cachedAssignments.violations
+        } else {
+            assignments = []
+            violations = []
+        }
+        assignmentCounts = cache.load(AssignmentCountsResponseDTO.self, forKey: "counts_\(currentFiscalYear)")
+    }
+
+    func clearCache() {
+        cache.clearAll()
+        loadCachedData()
+    }
+
+    // MARK: - Connection Test
+
+    func testConnection() async {
+        isLoading = true
+        lastError = nil
+        connectionStatusMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            let initRes = try await client.initialize()
+            let tools = try await client.listTools()
+            connectionStatusMessage = isJapanese
+                ? "接続成功: \(initRes.serverInfo.name) v\(initRes.serverInfo.version)（ツール \(tools.count)件）"
+                : "Connected: \(initRes.serverInfo.name) v\(initRes.serverInfo.version) (\(tools.count) tools)"
+            isOfflineFallback = false
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Fetch via MCP
+
+    func refreshMembers(activeOnly: Bool = false) async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            let fetched = try await client.listMembers(activeOnly: activeOnly)
+            members = fetched
+            cache.save(fetched, forKey: "members_all")
+            isOfflineFallback = false
+        } catch {
+            isOfflineFallback = true
+            lastError = error.localizedDescription
+        }
+    }
+
+    func refreshSchedules() async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            let fetched = try await client.listSchedules(year: selectedYear, month: selectedMonth)
+            schedules = fetched
+            cache.save(fetched, forKey: monthKey("schedules"))
+            isOfflineFallback = false
+        } catch {
+            isOfflineFallback = true
+            lastError = error.localizedDescription
+        }
+    }
+
+    func refreshAssignments() async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            async let schedTask = client.listSchedules(year: selectedYear, month: selectedMonth)
+            async let assignTask = client.listAssignments(year: selectedYear, month: selectedMonth)
+            async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
+
+            let (fetchedSchedules, fetchedAssignments, fetchedCounts) = try await (schedTask, assignTask, countsTask)
+            schedules = fetchedSchedules
+            assignments = fetchedAssignments
+            violations = []
+            assignmentCounts = fetchedCounts
+
+            cache.save(fetchedSchedules, forKey: monthKey("schedules"))
+            cache.save(AssignmentsResponseDTO(assignments: fetchedAssignments), forKey: monthKey("assignments"))
+            cache.save(fetchedCounts, forKey: "counts_\(currentFiscalYear)")
+            isOfflineFallback = false
+        } catch {
+            isOfflineFallback = true
+            lastError = error.localizedDescription
+        }
+    }
+
+    func loadLineMessage() async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            lineMessage = try await client.exportLineMessage(year: selectedYear, month: selectedMonth, lang: language)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Mutations via MCP
+
+    func generateSchedules() async {
+        await runMutation { client in
+            let generated = try await client.generateMonthlySchedule(year: self.selectedYear, month: self.selectedMonth)
+            self.schedules = generated
+            self.cache.save(generated, forKey: self.monthKey("schedules"))
+        }
+    }
+
+    func toggleScheduleFlag(id: String, flag: String) async {
+        await runMutation { client in
+            let updated = try await client.toggleScheduleFlag(id: id, flag: flag)
+            if let idx = self.schedules.firstIndex(where: { $0.id == updated.id }) {
+                self.schedules[idx] = updated
+                self.cache.save(self.schedules, forKey: self.monthKey("schedules"))
+            }
+        }
+    }
+
+    func updateEventName(id: String, nameJa: String?, nameEn: String?) async {
+        await runMutation { client in
+            let updated = try await client.setScheduleEventName(id: id, eventNameJa: nameJa, eventNameEn: nameEn)
+            if let idx = self.schedules.firstIndex(where: { $0.id == updated.id }) {
+                self.schedules[idx] = updated
+                self.cache.save(self.schedules, forKey: self.monthKey("schedules"))
+            }
+        }
+    }
+
+    func updateLeaderCount(id: String, leaderCount: Int) async {
+        await runMutation { client in
+            let updated = try await client.updateScheduleLeaderCount(id: id, leaderCount: leaderCount)
+            if let idx = self.schedules.firstIndex(where: { $0.id == updated.id }) {
+                self.schedules[idx] = updated
+                self.cache.save(self.schedules, forKey: self.monthKey("schedules"))
+            }
+        }
+    }
+
+    func generateAssignments() async {
+        await runMutation { client in
+            let res = try await client.generateMonthlyAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let latest = try await client.listAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let counts = try await client.getAssignmentCounts(fiscalYear: self.currentFiscalYear)
+            self.assignments = latest
+            self.violations = res.violations
+            self.assignmentCounts = counts
+            self.cache.save(
+                AssignmentsResponseDTO(assignments: latest, violations: res.violations, message: res.message),
+                forKey: self.monthKey("assignments")
+            )
+            self.cache.save(counts, forKey: "counts_\(self.currentFiscalYear)")
+        }
+    }
+
+    func adjustAssignment(assignmentId: String, oldMemberId: String, newMemberId: String) async {
+        await runMutation { client in
+            let res = try await client.adjustAssignment(assignmentId: assignmentId, oldMemberId: oldMemberId, newMemberId: newMemberId)
+            let latest = try await client.listAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let counts = try await client.getAssignmentCounts(fiscalYear: self.currentFiscalYear)
+            self.assignments = latest
+            self.violations = res.violations
+            self.assignmentCounts = counts
+            self.cache.save(
+                AssignmentsResponseDTO(assignments: latest, violations: res.violations),
+                forKey: self.monthKey("assignments")
+            )
+            self.cache.save(counts, forKey: "counts_\(self.currentFiscalYear)")
+        }
+    }
+
+    func unassignMember(assignmentId: String, memberId: String) async {
+        await runMutation { client in
+            _ = try await client.unassignMember(assignmentId: assignmentId, memberId: memberId)
+            let latest = try await client.listAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let counts = try await client.getAssignmentCounts(fiscalYear: self.currentFiscalYear)
+            self.assignments = latest
+            self.violations = []
+            self.assignmentCounts = counts
+            self.cache.save(
+                AssignmentsResponseDTO(assignments: latest),
+                forKey: self.monthKey("assignments")
+            )
+            self.cache.save(counts, forKey: "counts_\(self.currentFiscalYear)")
+        }
+    }
+
+    func assignToVacantSlot(assignmentId: String, memberId: String) async {
+        await runMutation { client in
+            let res = try await client.assignToVacantSlot(assignmentId: assignmentId, memberId: memberId)
+            let latest = try await client.listAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let counts = try await client.getAssignmentCounts(fiscalYear: self.currentFiscalYear)
+            self.assignments = latest
+            self.violations = res.violations
+            self.assignmentCounts = counts
+            self.cache.save(
+                AssignmentsResponseDTO(assignments: latest, violations: res.violations),
+                forKey: self.monthKey("assignments")
+            )
+            self.cache.save(counts, forKey: "counts_\(self.currentFiscalYear)")
+        }
+    }
+
+    func createAssignmentGroup(scheduleId: String, groupNumber: Int, memberId: String) async {
+        await runMutation { client in
+            let res = try await client.createAssignmentGroup(scheduleId: scheduleId, groupNumber: groupNumber, memberId: memberId)
+            let latest = try await client.listAssignments(year: self.selectedYear, month: self.selectedMonth)
+            let counts = try await client.getAssignmentCounts(fiscalYear: self.currentFiscalYear)
+            self.assignments = latest
+            self.violations = res.violations
+            self.assignmentCounts = counts
+            self.cache.save(
+                AssignmentsResponseDTO(assignments: latest, violations: res.violations),
+                forKey: self.monthKey("assignments")
+            )
+            self.cache.save(counts, forKey: "counts_\(self.currentFiscalYear)")
+        }
+    }
+
+    func registerMember(
+        name: String,
+        gender: String,
+        language: String,
+        gradeGroup: String,
+        memberType: String,
+        sameGenderOnly: Bool,
+        excludeFromAutoAssign: Bool = false,
+        notes: String
+    ) async {
+        await runMutation { client in
+            let created = try await client.registerMember(
+                name: name,
+                gender: gender,
+                language: language,
+                gradeGroup: gradeGroup,
+                memberType: memberType,
+                sameGenderOnly: sameGenderOnly,
+                excludeFromAutoAssign: excludeFromAutoAssign,
+                notes: notes
+            )
+            self.members.append(created)
+            self.cache.save(self.members, forKey: "members_all")
+        }
+    }
+
+    func toggleMemberExcludeFromAutoAssign(_ member: MemberDTO) async {
+        await runMutation { client in
+            let updated = try await client.updateMember(
+                id: member.id,
+                excludeFromAutoAssign: !member.excludeFromAutoAssign
+            )
+            if let idx = self.members.firstIndex(where: { $0.id == updated.id }) {
+                self.members[idx] = updated
+                self.cache.save(self.members, forKey: "members_all")
+            }
+        }
+    }
+
+    func toggleMemberActive(_ member: MemberDTO) async {
+        await runMutation { client in
+            let updated = member.isActive
+                ? try await client.deactivateMember(id: member.id)
+                : try await client.reactivateMember(id: member.id)
+            if let idx = self.members.firstIndex(where: { $0.id == updated.id }) {
+                self.members[idx] = updated
+                self.cache.save(self.members, forKey: "members_all")
+            }
+        }
+    }
+
+    // MARK: - History
+
+    func refreshHistory(limit: Int = 50) async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            historyEntries = try await client.listHistory(limit: limit)
+            isOfflineFallback = false
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func restoreHistory(id: Int) async -> RestoreHistoryResponseDTO? {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            let res = try await client.restoreHistory(id: id)
+            // 復元後の最新データをすべてのタブに反映
+            async let membersTask = client.listMembers(activeOnly: false)
+            async let schedulesTask = client.listSchedules(year: selectedYear, month: selectedMonth)
+            async let assignmentsTask = client.listAssignments(year: selectedYear, month: selectedMonth)
+            async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
+            async let historyTask = client.listHistory(limit: 50)
+
+            let (m, s, a, c, h) = try await (membersTask, schedulesTask, assignmentsTask, countsTask, historyTask)
+            members = m
+            schedules = s
+            assignments = a
+            violations = []
+            assignmentCounts = c
+            historyEntries = h
+
+            cache.save(m, forKey: "members_all")
+            cache.save(s, forKey: monthKey("schedules"))
+            cache.save(AssignmentsResponseDTO(assignments: a), forKey: monthKey("assignments"))
+            cache.save(c, forKey: "counts_\(currentFiscalYear)")
+            isOfflineFallback = false
+            return res
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
+    private func runMutation(_ action: (MCPClient) async throws -> Void) async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        do {
+            let client = try makeClient()
+            try await action(client)
+            isOfflineFallback = false
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+}

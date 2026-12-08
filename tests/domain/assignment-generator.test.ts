@@ -1360,4 +1360,200 @@ describe('generateAssignments', () => {
       expect(minIntervalViolations.length).toBe(0);
     });
   });
+
+  describe('recent-window balancing and late-joiner fairness', () => {
+    it('does not assign a late joiner multiple times in the same month despite large fiscal count gap', () => {
+      // 既存メンバー12名（年度累計5回）＋ 途中参加メンバー1名（年度累計0回）
+      const existing = Array.from({ length: 12 }, (_, i) =>
+        makeMember(`Existing-${i}`, {
+          language: i % 3 === 0 ? Language.BOTH : i % 3 === 1 ? Language.JAPANESE : Language.ENGLISH,
+        }),
+      );
+      const lateJoiner = makeMember('LateJoiner', { language: Language.BOTH });
+      const allMembers = [...existing, lateJoiner];
+
+      const octSchedules = [
+        makeSchedule('2026-10-04'),
+        makeSchedule('2026-10-11'),
+        makeSchedule('2026-10-18'),
+        makeSchedule('2026-10-25'),
+      ];
+
+      for (let run = 0; run < 20; run++) {
+        const counts = new Map<MemberId, number>();
+        existing.forEach((m) => counts.set(m.id, 5));
+        counts.set(lateJoiner.id, 0);
+
+        const { assignments } = generateAssignments(
+          octSchedules,
+          allMembers,
+          [],
+          counts,
+          octSchedules,
+        );
+
+        const lateJoinerCount = assignments.filter((a) => a.containsMember(lateJoiner.id)).length;
+        // 4週あっても途中参加メンバーは月1回まで（隔週で2回詰め込まれない）
+        expect(lateJoinerCount).toBe(1);
+      }
+    });
+
+    it('avoids consecutive-month assignment for a late joiner who just served last month', () => {
+      // 10月に入った途中参加メンバー（年度1回・直近1回・前月あり）より、
+      // 10月休みの既存メンバー（年度5回・直近1回・前月なし）が11月に優先されること
+      const restedExisting = [
+        makeMember('Rested-JP-1', { language: Language.JAPANESE }),
+        makeMember('Rested-EN-1', { language: Language.ENGLISH }),
+        makeMember('Rested-JP-2', { language: Language.JAPANESE }),
+        makeMember('Rested-EN-2', { language: Language.ENGLISH }),
+      ];
+      const lateJoiner = makeMember('LateJoiner', { language: Language.JAPANESE });
+      const allMembers = [...restedExisting, lateJoiner];
+
+      const sepSchedule = makeSchedule('2026-09-06');
+      const octSchedule = makeSchedule('2026-10-04');
+      const novSchedule = makeSchedule('2026-11-01');
+
+      // 既存メンバーは9月に1回（10月は休み）、途中参加メンバーは10月に1回
+      const sepAssignment = Assignment.create(sepSchedule.id, 1, [
+        restedExisting[0].id,
+        restedExisting[1].id,
+        restedExisting[2].id,
+      ]);
+      const sepAssignment2 = Assignment.create(sepSchedule.id, 2, [
+        restedExisting[3].id,
+        restedExisting[1].id,
+      ]);
+      const octAssignment = Assignment.create(octSchedule.id, 1, [
+        lateJoiner.id,
+        restedExisting[1].id,
+        restedExisting[3].id,
+      ]);
+
+      let lateJoinerSelectedInNov = 0;
+      const runs = 20;
+      for (let run = 0; run < runs; run++) {
+        const counts = new Map<MemberId, number>();
+        restedExisting.forEach((m) => counts.set(m.id, 5));
+        counts.set(lateJoiner.id, 1);
+
+        const { assignments } = generateAssignments(
+          [novSchedule],
+          allMembers,
+          [sepAssignment, sepAssignment2, octAssignment],
+          counts,
+          [sepSchedule, octSchedule, novSchedule],
+        );
+
+        if (assignments.some((a) => a.containsMember(lateJoiner.id))) {
+          lateJoinerSelectedInNov++;
+        }
+      }
+
+      // 10月休みだった Rested-JP-1 / Rested-JP-2 / Rested-EN-1 が優先されるため、
+      // 前月入った LateJoiner は11月に連続で選ばれにくいはず
+      expect(lateJoinerSelectedInNov).toBe(0);
+    });
+
+    it('respects existing assignments in the same month during incremental generation', () => {
+      const members = [
+        makeMember('M1', { language: Language.JAPANESE }),
+        makeMember('M2', { language: Language.ENGLISH }),
+        makeMember('M3', { language: Language.BOTH }),
+        makeMember('M4', { language: Language.JAPANESE }),
+        makeMember('M5', { language: Language.ENGLISH }),
+        makeMember('M6', { language: Language.BOTH }),
+      ];
+
+      const week1 = makeSchedule('2026-10-04');
+      const week3 = makeSchedule('2026-10-18'); // 2週間空いているが同じ10月
+      const week1Assignment = Assignment.create(week1.id, 1, [
+        members[0].id,
+        members[1].id,
+        members[2].id,
+      ]);
+
+      const counts = new Map<MemberId, number>();
+      // M1..M3 の年度累計をあえて少なくしても、当月既に1回入っているなら M4..M6 が選ばれるべき
+      counts.set(members[0].id, 1);
+      counts.set(members[1].id, 1);
+      counts.set(members[2].id, 1);
+      counts.set(members[3].id, 4);
+      counts.set(members[4].id, 4);
+      counts.set(members[5].id, 4);
+
+      const { assignments } = generateAssignments(
+        [week3],
+        members,
+        [week1Assignment],
+        counts,
+        [week1, week3],
+      );
+
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0].memberIds.sort()).toEqual(
+        [members[3].id, members[4].id, members[5].id].sort(),
+      );
+    });
+  });
+
+  describe('excludeFromAutoAssign', () => {
+    it('never assigns members with excludeFromAutoAssign=true on combined days', () => {
+      const regular = [
+        makeMember('Reg-JP', { language: Language.JAPANESE }),
+        makeMember('Reg-EN', { language: Language.ENGLISH }),
+        makeMember('Reg-BOTH', { language: Language.BOTH }),
+      ];
+      const manualOnly = makeMember('ManualOnly', {
+        language: Language.BOTH,
+        excludeFromAutoAssign: true,
+      });
+
+      const schedule = makeSchedule('2026-05-03');
+      const counts = new Map<MemberId, number>();
+      regular.forEach((m) => counts.set(m.id, 10));
+      counts.set(manualOnly.id, 0);
+
+      for (let run = 0; run < 20; run++) {
+        const { assignments } = generateAssignments(
+          [schedule],
+          [...regular, manualOnly],
+          [],
+          new Map(counts),
+        );
+        expect(assignments).toHaveLength(1);
+        expect(assignments[0].containsMember(manualOnly.id)).toBe(false);
+      }
+    });
+
+    it('never assigns members with excludeFromAutoAssign=true on split-class days', () => {
+      const regular = [
+        makeMember('U-BOTH', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-JP', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('L-BOTH', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH }),
+        makeMember('L-EN', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
+      ];
+      const manualOnlyUpper = makeMember('Manual-U', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.BOTH,
+        excludeFromAutoAssign: true,
+      });
+
+      const schedule = makeSplitSchedule('2026-05-03');
+      const counts = new Map<MemberId, number>();
+      regular.forEach((m) => counts.set(m.id, 10));
+      counts.set(manualOnlyUpper.id, 0);
+
+      const { assignments } = generateAssignments(
+        [schedule],
+        [...regular, manualOnlyUpper],
+        [],
+        counts,
+      );
+      expect(assignments).toHaveLength(2);
+      for (const a of assignments) {
+        expect(a.containsMember(manualOnlyUpper.id)).toBe(false);
+      }
+    });
+  });
 });

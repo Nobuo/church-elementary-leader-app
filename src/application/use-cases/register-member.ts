@@ -16,6 +16,7 @@ export interface RegisterMemberInput {
   sameGenderOnly: boolean;
   spouseId?: string | null;
   availableDates?: string[] | null;
+  excludeFromAutoAssign?: boolean;
 }
 
 export function registerMember(
@@ -50,6 +51,7 @@ export function registerMember(
     sameGenderOnly: input.sameGenderOnly,
     spouseId,
     availableDates: input.availableDates ?? null,
+    excludeFromAutoAssign: input.excludeFromAutoAssign ?? false,
   };
 
   const result = Member.create(createInput);

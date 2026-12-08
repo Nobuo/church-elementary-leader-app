@@ -9,3 +9,8 @@ coverage/
 *.db-wal
 test-results/
 playwright-report/
+ios/LeaderMCPCore/.build/
+ios/LeaderMCPCore/.swiftpm/
+ios/LeaderApp/LeaderApp.xcodeproj/
+**/xcuserdata/
+*.xcuserstate

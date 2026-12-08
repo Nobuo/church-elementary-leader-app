@@ -25,6 +25,8 @@ export const en = {
     parentSingle: 'Parent (Single)',
     helper: 'Helper',
     sameGenderOnly: 'Same-gender only',
+    excludeFromAutoAssign: 'Exclude from auto-assign (manual only)',
+    manualOnly: 'Manual only',
     spouse: 'Spouse',
     availableDates: 'Available Dates',
     add: 'Add',

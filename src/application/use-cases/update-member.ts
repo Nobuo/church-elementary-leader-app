@@ -16,6 +16,7 @@ export interface UpdateMemberInput {
   sameGenderOnly?: boolean;
   spouseId?: string | null;
   availableDates?: string[] | null;
+  excludeFromAutoAssign?: boolean;
 }
 
 export function updateMember(
@@ -39,6 +40,7 @@ export function updateMember(
   if (input.memberType !== undefined) changes.memberType = input.memberType;
   if (input.sameGenderOnly !== undefined) changes.sameGenderOnly = input.sameGenderOnly;
   if (input.availableDates !== undefined) changes.availableDates = input.availableDates;
+  if (input.excludeFromAutoAssign !== undefined) changes.excludeFromAutoAssign = input.excludeFromAutoAssign;
 
   // 配偶者変更の処理
   const oldSpouseId = member.spouseId;
