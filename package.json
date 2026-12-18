@@ -17,6 +17,11 @@
     "typecheck": "tsc --noEmit",
     "build:binary": "bun build --compile ./src/main-bun.ts --outfile dist/leader-app",
     "build:binary:all": "bun build --compile --target=bun-darwin-arm64 ./src/main-bun.ts --outfile dist/leader-app-darwin-arm64 && bun build --compile --target=bun-darwin-x64 ./src/main-bun.ts --outfile dist/leader-app-darwin-x64 && bun build --compile --target=bun-windows-x64 ./src/main-bun.ts --outfile dist/leader-app-windows-x64.exe",
+    "service:install": "bash scripts/service.sh install",
+    "service:uninstall": "bash scripts/service.sh uninstall",
+    "service:restart": "bash scripts/service.sh restart",
+    "service:status": "bash scripts/service.sh status",
+    "service:logs": "bash scripts/service.sh logs",
     "preinstall": "node scripts/check-toolchain.mjs"
   },
   "engines": {

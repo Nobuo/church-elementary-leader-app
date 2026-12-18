@@ -79,6 +79,32 @@ public struct ScheduleDTO: Codable, Identifiable, Equatable, Sendable {
     public let eventNameEn: String?
     public let leaderCount: Int
     public let year: Int
+
+    public init(
+        id: String,
+        date: String,
+        isExcluded: Bool = false,
+        isEvent: Bool = false,
+        isEbt: Bool = false,
+        isSplitClass: Bool = false,
+        splitType: String? = nil,
+        eventNameJa: String? = nil,
+        eventNameEn: String? = nil,
+        leaderCount: Int = 2,
+        year: Int = 2026
+    ) {
+        self.id = id
+        self.date = date
+        self.isExcluded = isExcluded
+        self.isEvent = isEvent
+        self.isEbt = isEbt
+        self.isSplitClass = isSplitClass
+        self.splitType = splitType
+        self.eventNameJa = eventNameJa
+        self.eventNameEn = eventNameEn
+        self.leaderCount = leaderCount
+        self.year = year
+    }
 }
 
 public struct ScheduleListResponse: Codable, Equatable, Sendable {
@@ -90,6 +116,18 @@ public struct AssignmentMemberDTO: Codable, Identifiable, Equatable, Sendable {
     public let name: String
     public let notes: String
     public let gradeGroup: String
+
+    public init(
+        id: String,
+        name: String,
+        notes: String = "",
+        gradeGroup: String = "ANY"
+    ) {
+        self.id = id
+        self.name = name
+        self.notes = notes
+        self.gradeGroup = gradeGroup
+    }
 }
 
 public struct AssignmentDTO: Codable, Identifiable, Equatable, Sendable {
@@ -100,6 +138,24 @@ public struct AssignmentDTO: Codable, Identifiable, Equatable, Sendable {
     public let gradeGroup: String
     public let members: [AssignmentMemberDTO]
     public let vacantSlots: Int
+
+    public init(
+        id: String? = nil,
+        scheduleId: String,
+        date: String,
+        groupNumber: Int,
+        gradeGroup: String,
+        members: [AssignmentMemberDTO],
+        vacantSlots: Int = 0
+    ) {
+        self.id = id
+        self.scheduleId = scheduleId
+        self.date = date
+        self.groupNumber = groupNumber
+        self.gradeGroup = gradeGroup
+        self.members = members
+        self.vacantSlots = vacantSlots
+    }
 
     public var stableId: String {
         id ?? "\(scheduleId)-g\(groupNumber)"

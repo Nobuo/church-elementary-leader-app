@@ -5,6 +5,7 @@ let package = Package(
     name: "LeaderMCPCore",
     platforms: [
         .iOS(.v17),
+        .watchOS(.v10),
         .macOS(.v14)
     ],
     products: [
