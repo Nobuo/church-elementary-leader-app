@@ -6,6 +6,7 @@ export interface AssignmentCountDto {
   id: string;
   name: string;
   count: number;
+  excludeFromAutoAssign: boolean;
   assignedDates?: { date: string; groupNumber: number }[];
 }
 
@@ -64,7 +65,7 @@ export function getAssignmentCounts(
   }
 
   const memberCounts: AssignmentCountDto[] = members
-    .filter((m) => m.isActive || (countMap.get(m.id) ?? 0) > 0)
+    .filter((m) => (m.isActive && !m.excludeFromAutoAssign) || (countMap.get(m.id) ?? 0) > 0)
     .map((m) => {
       const assignedDates = memberDatesMap.get(m.id) ?? [];
       assignedDates.sort((a, b) => a.date.localeCompare(b.date));
@@ -72,6 +73,7 @@ export function getAssignmentCounts(
         id: m.id,
         name: m.name,
         count: countMap.get(m.id) ?? 0,
+        excludeFromAutoAssign: m.excludeFromAutoAssign,
         assignedDates,
       };
     })

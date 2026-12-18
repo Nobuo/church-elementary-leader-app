@@ -769,4 +769,60 @@ describe('Assignment API', () => {
       expect(res.body.text).toContain('(未定)');
     });
   });
+
+  describe('excludeFromAutoAssign members', () => {
+    it('6.12 excludes manual-only members from auto-generation but allows manual replacement via candidates API', async () => {
+      await setupMembersAndSchedule();
+
+      const manualRes = await t.request
+        .post('/api/members')
+        .send({
+          name: '手動専用リーダー',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+          excludeFromAutoAssign: true,
+        })
+        .expect(201);
+      const manualId = manualRes.body.id;
+
+      // 自動生成には含まれない
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      for (const a of gen.body.assignments) {
+        const ids = a.members.map((m: { id: string }) => m.id);
+        expect(ids).not.toContain(manualId);
+      }
+
+      // 候補一覧には通常表示（includeNonRecommended なし）で含まれ、通常メンバーの後ろに並ぶ
+      const first = gen.body.assignments[0];
+      const excludeIds = first.members.map((m: { id: string }) => m.id).join(',');
+      const candRes = await t.request
+        .get(`/api/assignments/candidates?date=${first.date}&excludeIds=${excludeIds}&partnerId=${first.members[1].id}`)
+        .expect(200);
+
+      const manualIdx = candRes.body.findIndex((c: { id: string }) => c.id === manualId);
+      expect(manualIdx).toBeGreaterThanOrEqual(0);
+      expect(candRes.body[manualIdx].excludeFromAutoAssign).toBe(true);
+      expect(candRes.body[manualIdx].hiddenByDefault).toBe(false);
+
+      const lastRegularIdx = candRes.body.reduce(
+        (acc: number, c: { excludeFromAutoAssign: boolean }, idx: number) =>
+          !c.excludeFromAutoAssign ? idx : acc,
+        -1,
+      );
+      expect(manualIdx).toBeGreaterThan(lastRegularIdx);
+
+      // 手動で差し替え割り当てできる
+      const adjustRes = await t.request
+        .put(`/api/assignments/${first.id}/adjust`)
+        .send({ oldMemberId: first.members[0].id, newMemberId: manualId })
+        .expect(200);
+      expect(adjustRes.body.assignment.members.map((m: { id: string }) => m.id)).toContain(manualId);
+    });
+  });
 });

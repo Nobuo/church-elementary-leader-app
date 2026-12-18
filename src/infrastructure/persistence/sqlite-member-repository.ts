@@ -19,6 +19,7 @@ interface MemberRow {
   spouse_id: string | null;
   available_dates: string | null;
   is_active: number;
+  exclude_from_auto_assign?: number;
 }
 
 function parseAvailableDates(json: string | null, memberId: string): string[] | null {
@@ -44,6 +45,7 @@ function rowToMember(row: MemberRow): Member {
     spouseId: row.spouse_id ? asMemberId(row.spouse_id) : null,
     availableDates: parseAvailableDates(row.available_dates, row.id),
     isActive: row.is_active === 1,
+    excludeFromAutoAssign: row.exclude_from_auto_assign === 1,
   });
 }
 
@@ -53,8 +55,8 @@ export class SqliteMemberRepository implements MemberRepository {
   save(member: Member): void {
     this.db
       .prepare(
-        `INSERT OR REPLACE INTO members (id, name, notes, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO members (id, name, notes, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active, exclude_from_auto_assign)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         member.id,
@@ -68,6 +70,7 @@ export class SqliteMemberRepository implements MemberRepository {
         member.spouseId,
         member.availableDates ? JSON.stringify(member.availableDates) : null,
         member.isActive ? 1 : 0,
+        member.excludeFromAutoAssign ? 1 : 0,
       );
   }
 

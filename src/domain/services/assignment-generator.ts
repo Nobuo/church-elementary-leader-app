@@ -20,6 +20,86 @@ interface GenerationContext {
   scheduleIdToDate: Map<ScheduleId, string>;
 }
 
+interface PoolBalanceContext {
+  recentCounts: Map<MemberId, number>;
+  poolMinRecentCount: number;
+  poolMinFiscalCount: number;
+  adjacentMonthAssigned: Set<MemberId>;
+  sameMonthAssigned: Set<MemberId>;
+}
+
+const FISCAL_COUNT_DIFF_CAP = 2;
+const FISCAL_COUNT_PENALTY_PER_DIFF = 10;
+const RECENT_COUNT_PENALTY_PER_DIFF = 50;
+const ADJACENT_MONTH_PENALTY = 50;
+const MONTHLY_DUPLICATE_PENALTY = 500;
+
+function toMonthIndex(dateStr: string): number | null {
+  const parts = dateStr.split('-');
+  if (parts.length < 2) return null;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return null;
+  return year * 12 + (month - 1);
+}
+
+function buildPoolBalanceContext(
+  candidates: Member[],
+  dateStr: string,
+  allAssignments: Assignment[],
+  fiscalCounts: Map<MemberId, number>,
+  scheduleIdToDate: Map<ScheduleId, string>,
+): PoolBalanceContext {
+  const targetMonthIndex = toMonthIndex(dateStr);
+  const recentCounts = new Map<MemberId, number>();
+  const adjacentMonthAssigned = new Set<MemberId>();
+  const sameMonthAssigned = new Set<MemberId>();
+
+  if (targetMonthIndex !== null) {
+    for (const assignment of allAssignments) {
+      const assignedDate = scheduleIdToDate.get(assignment.scheduleId);
+      if (!assignedDate) continue;
+      const assignedMonthIndex = toMonthIndex(assignedDate);
+      if (assignedMonthIndex === null) continue;
+
+      const monthDiff = targetMonthIndex - assignedMonthIndex;
+      if (monthDiff === 0) {
+        for (const mid of assignment.memberIds) {
+          sameMonthAssigned.add(mid);
+        }
+      }
+      if (Math.abs(monthDiff) === 1) {
+        for (const mid of assignment.memberIds) {
+          adjacentMonthAssigned.add(mid);
+        }
+      }
+      // 直近3ヶ月（対象月の前2ヶ月〜当月）
+      if (monthDiff >= 0 && monthDiff <= 2) {
+        for (const mid of assignment.memberIds) {
+          recentCounts.set(mid, (recentCounts.get(mid) ?? 0) + 1);
+        }
+      }
+    }
+  }
+
+  const poolMinRecentCount =
+    candidates.length > 0
+      ? Math.min(...candidates.map((m) => recentCounts.get(m.id) ?? 0))
+      : 0;
+  const poolMinFiscalCount =
+    candidates.length > 0
+      ? Math.min(...candidates.map((m) => fiscalCounts.get(m.id) ?? 0))
+      : 0;
+
+  return {
+    recentCounts,
+    poolMinRecentCount,
+    poolMinFiscalCount,
+    adjacentMonthAssigned,
+    sameMonthAssigned,
+  };
+}
+
 interface GenerationResult {
   assignments: Assignment[];
   violations: ConstraintViolation[];
@@ -64,9 +144,9 @@ function scorePair(
   dayAssignments: Assignment[],
   pastPairCounts: Map<string, number>,
   dateStr: string,
+  balance: PoolBalanceContext,
   classContext?: ClassContext,
   isSplitClassDay?: boolean,
-  poolMinCount?: number,
 ): { score: number; violations: ConstraintViolation[] } {
   let score = 0;
   const violations: ConstraintViolation[] = [];
@@ -125,20 +205,28 @@ function scorePair(
     }
   }
 
-  // ソフト制約: 月内重複（当月すでに割り当て済みのメンバー1人につきペナルティ100）
+  // ソフト制約: 月内重複（当月すでに割り当て済みのメンバー1人につきペナルティ500）
   for (const m of [member1, member2]) {
-    const alreadyAssigned = monthAssignments.some((a) => a.containsMember(m.id));
-    if (alreadyAssigned) {
-      score += 100;
+    if (balance.sameMonthAssigned.has(m.id)) {
+      score += MONTHLY_DUPLICATE_PENALTY;
     }
   }
 
-  // 均等分布（プール内の最小割り当て回数との差1回につき50）
+  // 均等分布:
+  // 1) 直近3ヶ月（対象月の前2ヶ月〜当月）の回数差を主軸にする（差1回につき50）
+  // 2) 連続月回避（前月または翌月に割り当て済みのメンバーに+50）
+  // 3) 年度累計の差は上限キャップ付きの微調整のみ（最大+20）
   const counts = context.assignmentCounts;
-  const minCount = poolMinCount ?? Math.min(...context.members.filter((m) => m.isActive).map((m) => counts.get(m.id) ?? 0));
   for (const m of [member1, member2]) {
-    const memberCount = counts.get(m.id) ?? 0;
-    score += (memberCount - minCount) * 50;
+    const recentCount = balance.recentCounts.get(m.id) ?? 0;
+    score += (recentCount - balance.poolMinRecentCount) * RECENT_COUNT_PENALTY_PER_DIFF;
+
+    if (balance.adjacentMonthAssigned.has(m.id)) {
+      score += ADJACENT_MONTH_PENALTY;
+    }
+
+    const fiscalDiff = Math.max(0, (counts.get(m.id) ?? 0) - balance.poolMinFiscalCount);
+    score += Math.min(fiscalDiff, FISCAL_COUNT_DIFF_CAP) * FISCAL_COUNT_PENALTY_PER_DIFF;
   }
 
   // ソフト制約: 配偶者回避（ペナルティ30）。PARENT_COUPLE のみ対象
@@ -163,11 +251,8 @@ function scorePair(
   // ソフト制約: HELPER 後回し。スコアが近い場合は PARENT メンバーを優先する
   // 当月すでに割り当て済みの場合だけ適用する（HELPER を完全には除外しない）
   for (const m of [member1, member2]) {
-    if (m.memberType === MemberType.HELPER) {
-      const alreadyAssigned = monthAssignments.some((a) => a.containsMember(m.id));
-      if (alreadyAssigned) {
-        score += 5;
-      }
+    if (m.memberType === MemberType.HELPER && balance.sameMonthAssigned.has(m.id)) {
+      score += 5;
     }
   }
 
@@ -203,7 +288,7 @@ function scoreCombinedGroup(
   context: GenerationContext,
   monthAssignments: Assignment[],
   pastPairCounts: Map<string, number>,
-  poolMinCount: number,
+  balance: PoolBalanceContext,
   dateStr: string,
 ): { score: number; violations: ConstraintViolation[] } {
   let score = 0;
@@ -239,17 +324,23 @@ function scoreCombinedGroup(
 
   // ソフト制約: 月内重複
   for (const m of members) {
-    const alreadyAssigned = monthAssignments.some((a) => a.containsMember(m.id));
-    if (alreadyAssigned) {
-      score += 100;
+    if (balance.sameMonthAssigned.has(m.id)) {
+      score += MONTHLY_DUPLICATE_PENALTY;
     }
   }
 
-  // 均等分布
+  // 均等分布（直近3ヶ月主軸 + 連続月回避 + 年度累計微調整）
   const counts = context.assignmentCounts;
   for (const m of members) {
-    const memberCount = counts.get(m.id) ?? 0;
-    score += (memberCount - poolMinCount) * 50;
+    const recentCount = balance.recentCounts.get(m.id) ?? 0;
+    score += (recentCount - balance.poolMinRecentCount) * RECENT_COUNT_PENALTY_PER_DIFF;
+
+    if (balance.adjacentMonthAssigned.has(m.id)) {
+      score += ADJACENT_MONTH_PENALTY;
+    }
+
+    const fiscalDiff = Math.max(0, (counts.get(m.id) ?? 0) - balance.poolMinFiscalCount);
+    score += Math.min(fiscalDiff, FISCAL_COUNT_DIFF_CAP) * FISCAL_COUNT_PENALTY_PER_DIFF;
   }
 
   // ソフト制約: 配偶者回避。グループ内の全ペアを確認する
@@ -269,11 +360,8 @@ function scoreCombinedGroup(
 
   // ソフト制約: HELPER 後回し
   for (const m of members) {
-    if (m.memberType === MemberType.HELPER) {
-      const alreadyAssigned = monthAssignments.some((a) => a.containsMember(m.id));
-      if (alreadyAssigned) {
-        score += 5;
-      }
+    if (m.memberType === MemberType.HELPER && balance.sameMonthAssigned.has(m.id)) {
+      score += 5;
     }
   }
 
@@ -319,8 +407,14 @@ function pickBestCombinedGroup(
 ): CombinedGroupResult | null {
   if (candidates.length < targetSize) return null;
 
-  const counts = context.assignmentCounts;
-  const poolMinCount = Math.min(...candidates.map((m) => counts.get(m.id) ?? 0));
+  const allKnownAssignments = [...context.existingAssignments, ...monthAssignments];
+  const balance = buildPoolBalanceContext(
+    candidates,
+    dateStr,
+    allKnownAssignments,
+    context.assignmentCounts,
+    context.scheduleIdToDate,
+  );
 
   const shuffled = shuffle(candidates);
   let bestScore = Infinity;
@@ -332,7 +426,7 @@ function pickBestCombinedGroup(
       context,
       monthAssignments,
       pastPairCounts,
-      poolMinCount,
+      balance,
       dateStr,
     );
     if (score < bestScore || (score === bestScore && Math.random() < 0.5)) {
@@ -371,7 +465,7 @@ export function generateAssignments(
   assignmentCounts: Map<MemberId, number>,
   allSchedules?: Schedule[],
 ): GenerationResult {
-  const activeMembers = allMembers.filter((m) => m.isActive);
+  const activeMembers = allMembers.filter((m) => m.isActive && !m.excludeFromAutoAssign);
   const allAssignments: Assignment[] = [];
   const allViolations: ConstraintViolation[] = [];
 
@@ -619,8 +713,14 @@ function pickBestPairSameGrade(
 ): PairResult | null {
   if (candidates.length < 2) return null;
 
-  const counts = context.assignmentCounts;
-  const poolMinCount = Math.min(...candidates.map((m) => counts.get(m.id) ?? 0));
+  const allKnownAssignments = [...context.existingAssignments, ...monthAssignments];
+  const balance = buildPoolBalanceContext(
+    candidates,
+    dateStr,
+    allKnownAssignments,
+    context.assignmentCounts,
+    context.scheduleIdToDate,
+  );
 
   const shuffled = shuffle(candidates);
   let bestScore = Infinity;
@@ -636,9 +736,9 @@ function pickBestPairSameGrade(
         dayAssignments,
         pastPairCounts,
         dateStr,
+        balance,
         classContext,
         isSplitClassDay,
-        poolMinCount,
       );
 
       if (score < bestScore || (score === bestScore && Math.random() < 0.5)) {

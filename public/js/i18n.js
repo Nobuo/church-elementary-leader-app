@@ -24,6 +24,8 @@ const I18N = {
     parentSingle: '片方のみ',
     helper: 'ヘルパー',
     sameGenderOnly: '同性制限',
+    excludeFromAutoAssign: '自動割り当てから除外（手動のみ）',
+    manualOnly: '手動のみ',
     spouse: '配偶者',
     status: '状態',
     actions: '操作',
@@ -83,6 +85,7 @@ const I18N = {
     replace: '差し替え',
     confirm: '確定',
     candidateRecommended: '候補',
+    candidateManualOnly: '手動のみ',
     candidateNonRecommended: '非推奨',
     disableInputAssist: '入力サポート解除',
     assignmentCounts: '担当回数',
@@ -136,6 +139,14 @@ const I18N = {
     lowerShort: '低',
     eventNamePlaceholderJa: 'イベント名(日)',
     eventNamePlaceholderEn: 'Event Name(EN)',
+    historyBtn: '🕒 履歴',
+    historyTitle: '操作履歴・版を戻す',
+    historyDesc: '変更直前の状態が自動保存されています（最新100件）。復元時も現在の状態が自動バックアップされます。',
+    historyEmpty: 'まだ操作履歴がありません。',
+    historyRestore: 'この時点に戻す',
+    historyRestoreConfirm: '版 #{id}（{action}）の時点に戻しますか？現在の状態は自動でバックアップされます。',
+    historyRestored: '版 #{id} の時点に復元しました（直前の状態は #{backupId} にバックアップされました）。',
+    close: '閉じる',
   },
   en: {
     appTitle: 'Leader Management',
@@ -162,6 +173,8 @@ const I18N = {
     parentSingle: 'Single',
     helper: 'Helper',
     sameGenderOnly: 'Same-gender',
+    excludeFromAutoAssign: 'Exclude from auto-assign (manual only)',
+    manualOnly: 'Manual only',
     spouse: 'Spouse',
     status: 'Status',
     actions: 'Actions',
@@ -221,6 +234,7 @@ const I18N = {
     replace: 'Replace',
     confirm: 'Confirm',
     candidateRecommended: 'Candidates',
+    candidateManualOnly: 'Manual only',
     candidateNonRecommended: 'Not recommended',
     disableInputAssist: 'Disable input assist',
     assignmentCounts: 'Assignment Counts',
@@ -274,6 +288,14 @@ const I18N = {
     lowerShort: 'L',
     eventNamePlaceholderJa: 'Event Name (JA)',
     eventNamePlaceholderEn: 'Event Name (EN)',
+    historyBtn: '🕒 History',
+    historyTitle: 'Version History & Restore',
+    historyDesc: 'States before each change are auto-saved (up to 100 versions). Current state is also backed up before restoring.',
+    historyEmpty: 'No history snapshots yet.',
+    historyRestore: 'Restore',
+    historyRestoreConfirm: 'Restore to version #{id} ({action})? Your current state will be backed up automatically.',
+    historyRestored: 'Restored to version #{id} (previous state backed up as #{backupId}).',
+    close: 'Close',
   },
 };
 
@@ -322,4 +344,14 @@ function updateUILanguage() {
   document.getElementById('btn-export-members-csv').textContent = t('exportMembersCsv');
   document.getElementById('btn-import-members-csv').textContent = t('importMembersCsv');
   document.getElementById('label-notes').textContent = t('notes');
+  const excludeAutoAssignLabel = document.getElementById('label-exclude-auto-assign');
+  if (excludeAutoAssignLabel) excludeAutoAssignLabel.textContent = t('excludeFromAutoAssign');
+  const histBtn = document.getElementById('btn-open-history');
+  if (histBtn) histBtn.textContent = t('historyBtn');
+  const histTitle = document.getElementById('history-title');
+  if (histTitle) histTitle.textContent = t('historyTitle');
+  const histDesc = document.getElementById('history-desc');
+  if (histDesc) histDesc.textContent = t('historyDesc');
+  const histClose = document.getElementById('btn-close-history');
+  if (histClose) histClose.textContent = t('close');
 }

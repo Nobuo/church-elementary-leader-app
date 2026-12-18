@@ -25,6 +25,8 @@ export const ja = {
     parentSingle: '片方の親のみ',
     helper: 'ヘルパー',
     sameGenderOnly: '同性ペア制限',
+    excludeFromAutoAssign: '自動割り当てから除外（手動のみ）',
+    manualOnly: '手動のみ',
     spouse: '配偶者',
     availableDates: '参加可能日',
     add: '追加',

@@ -15,6 +15,7 @@
       <button class="nav-btn" data-page="assignments" id="nav-assignments">割り当て結果</button>
     </nav>
     <div class="header-controls">
+      <button id="btn-open-history" class="btn-secondary" type="button">🕒 履歴</button>
       <select id="lang-select">
         <option value="ja">日本語</option>
         <option value="en">English</option>
@@ -109,6 +110,12 @@
               <input type="checkbox" id="form-same-gender"> 同性ペア制限
             </label>
           </div>
+          <div class="form-group">
+            <label>
+              <input type="checkbox" id="form-exclude-auto-assign">
+              <span id="label-exclude-auto-assign">自動割り当てから除外（手動のみ）</span>
+            </label>
+          </div>
           <div class="form-group" id="spouse-group">
             <label for="form-spouse">配偶者</label>
             <select id="form-spouse">
@@ -180,6 +187,15 @@
         </div>
       </dialog>
     </section>
+
+    <dialog id="history-dialog" class="history-dialog">
+      <h3 id="history-title">操作履歴・版を戻す</h3>
+      <p id="history-desc" class="history-desc">変更直前の状態が自動保存されています（最新100件）。復元時も現在の状態が自動バックアップされます。</p>
+      <div id="history-list" class="history-list"></div>
+      <div class="form-actions">
+        <button id="btn-close-history" class="btn-secondary" type="button">閉じる</button>
+      </div>
+    </dialog>
   </main>
 
   <script src="/js/api.js"></script>
@@ -187,6 +203,7 @@
   <script src="/js/members.js"></script>
   <script src="/js/schedules.js"></script>
   <script src="/js/assignments.js"></script>
+  <script src="/js/history.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

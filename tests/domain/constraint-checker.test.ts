@@ -328,5 +328,23 @@ describe('constraint-checker', () => {
       const violations = checkExcessiveCount(members, counts, 168);
       expect(violations.some((v) => v.message.includes('too many'))).toBe(true);
     });
+
+    it('excludes excludeFromAutoAssign members from expected count and warnings', () => {
+      const autoMembers = Array.from({ length: 10 }, (_, i) =>
+        makeMember({ name: `Auto${i}` }),
+      );
+      const manualMembers = Array.from({ length: 5 }, (_, i) =>
+        makeMember({ name: `Manual${i}`, excludeFromAutoAssign: true }),
+      );
+      const allMembers = [...autoMembers, ...manualMembers];
+      const counts = new Map<MemberId, number>();
+      // 自動割り当て対象10名が均等に8回ずつ、手動のみ5名は1回（または0回）
+      for (const m of autoMembers) counts.set(m.id, 8);
+      for (const m of manualMembers) counts.set(m.id, 1);
+
+      // totalSlots=80 / 10名 = 期待値8.0。手動のみメンバーが母数にも警告対象にも含まれなければ警告0件
+      const violations = checkExcessiveCount(allMembers, counts, 80);
+      expect(violations).toHaveLength(0);
+    });
   });
 });

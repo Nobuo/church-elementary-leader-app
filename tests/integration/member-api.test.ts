@@ -265,5 +265,45 @@ describe('Member API', () => {
         .send('')
         .expect(400);
     });
+
+    it('1.18 roundtrips excludeFromAutoAssign through member API and CSV', async () => {
+      const created = await t.request
+        .post('/api/members')
+        .send({
+          name: '手動のみ太郎',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+          excludeFromAutoAssign: true,
+        })
+        .expect(201);
+
+      expect(created.body.excludeFromAutoAssign).toBe(true);
+
+      // CSVエクスポートに TRUE が含まれること
+      const exportRes = await t.request.get('/api/members/export/csv?lang=ja').expect(200);
+      expect(exportRes.text).toContain('自動割り当て除外');
+      expect(exportRes.text).toContain('手動のみ太郎');
+
+      // PUT で解除できること
+      const updated = await t.request
+        .put(`/api/members/${created.body.id}`)
+        .send({ excludeFromAutoAssign: false })
+        .expect(200);
+      expect(updated.body.excludeFromAutoAssign).toBe(false);
+
+      // エクスポートした CSV（TRUE）を再インポートすると TRUE に戻ること
+      await t.request
+        .post('/api/members/import/csv')
+        .set('Content-Type', 'text/plain')
+        .send(exportRes.text)
+        .expect(200);
+
+      const listRes = await t.request.get('/api/members').expect(200);
+      const reloaded = listRes.body.find((m: { id: string }) => m.id === created.body.id);
+      expect(reloaded.excludeFromAutoAssign).toBe(true);
+    });
   });
 });

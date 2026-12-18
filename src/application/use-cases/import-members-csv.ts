@@ -23,6 +23,7 @@ interface ParsedRow {
   spouseName: string;
   availableDates: string[] | null;
   isActive: boolean;
+  excludeFromAutoAssign?: boolean;
 }
 
 function parseCsvLine(line: string): string[] {
@@ -105,8 +106,10 @@ function parseRow(fields: string[], rowNum: number): ParsedRow | { error: string
     availableDates = dates.length > 0 ? dates : null;
   }
   const isActive = fields[8 + offset].trim().toUpperCase() !== 'FALSE';
+  const excludeFromAutoAssign =
+    fields.length >= 11 ? fields[10].trim().toUpperCase() === 'TRUE' : undefined;
 
-  return { name, notes, gender, language, gradeGroup, memberType, sameGenderOnly, spouseName, availableDates, isActive };
+  return { name, notes, gender, language, gradeGroup, memberType, sameGenderOnly, spouseName, availableDates, isActive, excludeFromAutoAssign };
 }
 
 export function importMembersCsv(
@@ -162,6 +165,9 @@ export function importMembersCsv(
         sameGenderOnly: parsed.sameGenderOnly,
         availableDates: parsed.availableDates,
         isActive: parsed.isActive,
+        ...(parsed.excludeFromAutoAssign !== undefined
+          ? { excludeFromAutoAssign: parsed.excludeFromAutoAssign }
+          : {}),
       });
 
       if (!updateResult.ok) {
@@ -184,6 +190,7 @@ export function importMembersCsv(
         sameGenderOnly: parsed.sameGenderOnly,
         spouseId: null,
         availableDates: parsed.availableDates,
+        excludeFromAutoAssign: parsed.excludeFromAutoAssign ?? false,
       });
 
       if (!createResult.ok) {

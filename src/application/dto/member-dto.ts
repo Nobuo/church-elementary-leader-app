@@ -12,6 +12,7 @@ export interface MemberDto {
   spouseId: string | null;
   availableDates: string[] | null;
   isActive: boolean;
+  excludeFromAutoAssign: boolean;
 }
 
 export function toMemberDto(member: Member): MemberDto {
@@ -27,5 +28,6 @@ export function toMemberDto(member: Member): MemberDto {
     spouseId: member.spouseId,
     availableDates: member.availableDates ? [...member.availableDates] : null,
     isActive: member.isActive,
+    excludeFromAutoAssign: member.excludeFromAutoAssign,
   };
 }

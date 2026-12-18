@@ -17,13 +17,15 @@ export interface TestApp {
   close: () => void;
 }
 
-export function createTestApp(): TestApp {
+export function createTestApp(options?: { mcpAuthToken?: string }): TestApp {
   const db = new Database(':memory:');
   runMigrations(db);
   const memberRepo = new SqliteMemberRepository(db);
   const scheduleRepo = new SqliteScheduleRepository(db);
   const assignmentRepo = new SqliteAssignmentRepository(db);
-  const app = createServer(memberRepo, scheduleRepo, assignmentRepo);
+  const app = createServer(memberRepo, scheduleRepo, assignmentRepo, {
+    mcpAuthToken: options?.mcpAuthToken,
+  });
 
   // Expressアプリをそのまま渡すと、supertestはリクエストごとに
   // http.createServer + listen(0) + close を繰り返す(lib/test.js:36,63,134)。

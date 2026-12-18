@@ -18,25 +18,34 @@ function renderInlineNotes(notes, memberId) {
 }
 
 function renderCandidateOptions(candidates, timesLabel) {
-  const renderOption = (m) => {
+  const renderOption = (m, includeManualTag = false) => {
     const prefix = m.recommended ? '★ ' : '⚠ ';
+    const manualTag = includeManualTag && m.excludeFromAutoAssign ? ` [${t('manualOnly')}]` : '';
     const countLabel = m.count != null ? ` (${m.count}${timesLabel})` : '';
-    return `<option value="${escapeHtml(m.id)}">${escapeHtml(`${prefix}${m.name}${countLabel}`)}</option>`;
+    return `<option value="${escapeHtml(m.id)}">${escapeHtml(`${prefix}${m.name}${manualTag}${countLabel}`)}</option>`;
   };
-  const regular = candidates.filter((c) => !c.hiddenByDefault);
+  const regular = candidates.filter((c) => !c.hiddenByDefault && !c.excludeFromAutoAssign);
+  const manualOnly = candidates.filter((c) => !c.hiddenByDefault && c.excludeFromAutoAssign);
   const nonRecommended = candidates.filter((c) => c.hiddenByDefault);
   const groups = [];
   if (regular.length > 0) {
     groups.push(
       `<optgroup label="${escapeHtml(t('candidateRecommended'))}">` +
-      regular.map(renderOption).join('') +
+      regular.map((m) => renderOption(m, false)).join('') +
+      '</optgroup>',
+    );
+  }
+  if (manualOnly.length > 0) {
+    groups.push(
+      `<optgroup label="${escapeHtml(t('candidateManualOnly'))}">` +
+      manualOnly.map((m) => renderOption(m, true)).join('') +
       '</optgroup>',
     );
   }
   if (nonRecommended.length > 0) {
     groups.push(
       `<optgroup label="${escapeHtml(t('candidateNonRecommended'))}">` +
-      nonRecommended.map(renderOption).join('') +
+      nonRecommended.map((m) => renderOption(m, true)).join('') +
       '</optgroup>',
     );
   }
@@ -333,9 +342,13 @@ function renderAssignmentCounts(data) {
       datesHtml = `<div class="count-dates empty-dates">${escapeHtml(t('noAssignments'))}</div>`;
     }
 
+    const manualBadge = m.excludeFromAutoAssign
+      ? ` <span class="badge-manual-only">${t('manualOnly')}</span>`
+      : '';
+
     return `<div class="count-row-wrapper">
       <div class="count-row">
-        <span class="count-name">${escapeHtml(m.name)}</span>
+        <span class="count-name">${escapeHtml(m.name)}${manualBadge}</span>
         <div class="count-bar-container"><div class="${barClass}" style="width:${pct}%"></div></div>
         <span class="count-value">${m.count}${t('times')}</span>
         ${labelHtml}

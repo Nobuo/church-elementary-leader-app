@@ -684,3 +684,66 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
   color: #9ca3af;
   font-style: italic;
 }
+
+/* 操作履歴・版管理ダイアログ */
+.history-dialog {
+  width: min(680px, 92vw);
+  max-height: 82vh;
+  padding: 20px;
+}
+.history-desc {
+  color: #4b5563;
+  font-size: 0.85rem;
+  margin: 6px 0 14px;
+}
+.history-list {
+  max-height: 54vh;
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.history-empty {
+  padding: 24px;
+  text-align: center;
+  color: #6b7280;
+}
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #f3f4f6;
+}
+.history-item:last-child {
+  border-bottom: none;
+}
+.history-item-title {
+  font-size: 0.92rem;
+  margin-bottom: 2px;
+}
+.history-item-meta {
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+.history-source-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.badge-manual-only {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
