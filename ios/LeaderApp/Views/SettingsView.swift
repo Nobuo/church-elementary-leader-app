@@ -61,6 +61,30 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(
+                    header: Text("Apple Watch"),
+                    footer: Text(
+                        state.isJapanese
+                            ? "iPhone で同期した今月・翌月の担当データを Apple Watch と文字盤コンプリケーションへ自動送信します。"
+                            : "Automatically syncs cached assignments for this and next month to Apple Watch and complications."
+                    )
+                ) {
+                    Button {
+                        state.syncToWatch()
+                    } label: {
+                        Label(
+                            state.isJapanese ? "Apple Watch へ今すぐ同期" : "Sync to Apple Watch Now",
+                            systemImage: "applewatch.radiowaves.left.and.right"
+                        )
+                    }
+
+                    if let status = state.watchSyncStatusMessage {
+                        Text(status)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section(state.isJapanese ? "操作履歴・バックアップ" : "Version History") {
                     Button {
                         showingHistorySheet = true
