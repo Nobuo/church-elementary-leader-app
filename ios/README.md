@@ -5,8 +5,10 @@
 
 ## 構成
 
-- `LeaderMCPCore/` — Swift Package（MCP JSON-RPC クライアント、DTO モデル、ローカルキャッシュ、ユニットテスト）
-- `LeaderApp/` — SwiftUI アプリ（iOS 17+、割り当て／スケジュール／メンバー／設定の 4 タブ、Keychain トークン保存）
+- `LeaderMCPCore/` — Swift Package（MCP JSON-RPC クライアント、DTO モデル、ローカルキャッシュ、Watch 同期モデル、ユニットテスト）
+- `LeaderApp/` — SwiftUI iPhone アプリ（iOS 17+、割り当て／スケジュール／メンバー／設定の 4 タブ、Keychain トークン保存、WatchConnectivity 自動同期）
+- `LeaderWatchApp/` — SwiftUI Apple Watch アプリ（watchOS 10+、今週の担当者・今後の予定のオフライン閲覧）
+- `LeaderWatchWidgets/` — WidgetKit コンプリケーション／スマートスタック（長方形・インライン・円形・コーナー対応）
 
 ## 1. Mac サーバーを起動する
 
@@ -44,10 +46,13 @@ open LeaderApp.xcodeproj
 2. `ios/LeaderMCPCore` をローカル Swift Package として追加（File → Add Package Dependencies → Add Local...）
 3. `ios/LeaderApp/` 内の `.swift` ファイルと `Info.plist` をターゲットに追加
 
-### 実機へのインストール
-1. Xcode の **Signing & Capabilities** で自身の Apple ID（Team）を選択
-2. iPhone を USB 接続し、ビルド＆実行（`Cmd + R`）
+### 実機へのインストール（iPhone & Apple Watch）
+1. Xcode の **Signing & Capabilities** で **LeaderApp / LeaderWatchApp / LeaderWatchWidgets の 3 ターゲットすべて** に自身の Apple ID（Team）を選択
+   - App Group（`group.com.nobuo.church-elementary-leader-app`）は Watch アプリと文字盤コンプリケーション間のデータ共有に使用します（Personal Team で App Group の署名エラーが出る場合は、まず `LeaderWatchApp` / `LeaderWatchWidgets` の Signing & Capabilities から App Group を調整してください）
+2. iPhone を USB 接続し、スキーム `LeaderApp` でビルド＆実行（`Cmd + R`）
 3. iPhone の「設定」タブを開き、手順 1 の **MCP (Wi-Fi) URL** と **MCP Auth Token** を入力して「接続テスト」を実行
+4. iPhone で割り当てを同期すると、今月・翌月分のデータが自動的に Apple Watch へ送信されます（「設定」タブの「Apple Watch へ今すぐ同期」からも手動送信可能）
+5. Apple Watch 側で「リーダー担当」アプリを開くか、文字盤の編集／スマートスタックから「今週の担当者」ウィジェットを追加します
 
 ## 3. コアパッケージのビルド・単体テスト
 

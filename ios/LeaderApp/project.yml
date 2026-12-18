@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.nobuo
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
 packages:
   LeaderMCPCore:
     path: ../LeaderMCPCore
@@ -18,11 +19,69 @@ targets:
           - Info.plist
     info:
       path: Info.plist
+      properties:
+        CFBundleDisplayName: LeaderApp
     dependencies:
       - package: LeaderMCPCore
+      - target: LeaderWatchApp
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nobuo.church-elementary-leader-app
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  LeaderWatchApp:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: ../LeaderWatchApp
+        excludes:
+          - Info.plist
+          - LeaderWatchApp.entitlements
+    info:
+      path: ../LeaderWatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: リーダー担当
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.nobuo.church-elementary-leader-app
+    dependencies:
+      - package: LeaderMCPCore
+      - target: LeaderWatchWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nobuo.church-elementary-leader-app.watchkitapp
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  LeaderWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: ../LeaderWatchWidgets
+        excludes:
+          - Info.plist
+          - LeaderWatchWidgets.entitlements
+    info:
+      path: ../LeaderWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: 今週の担当者
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: LeaderMCPCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nobuo.church-elementary-leader-app.watchkitapp.widgets
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES

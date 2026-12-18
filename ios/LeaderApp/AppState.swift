@@ -15,7 +15,10 @@ final class AppState {
         didSet { KeychainStore.saveToken(authToken) }
     }
     var language: String {
-        didSet { UserDefaults.standard.set(language, forKey: Self.languageKey) }
+        didSet {
+            UserDefaults.standard.set(language, forKey: Self.languageKey)
+            syncToWatch()
+        }
     }
 
     var selectedYear: Int
@@ -33,6 +36,7 @@ final class AppState {
     var isOfflineFallback = false
     var lastError: String?
     var connectionStatusMessage: String?
+    var watchSyncStatusMessage: String?
 
     private let cache = LocalCache()
 
@@ -44,7 +48,9 @@ final class AppState {
         self.endpointURLString = UserDefaults.standard.string(forKey: Self.endpointKey) ?? "http://192.168.1.10:3000/mcp"
         self.authToken = KeychainStore.loadToken()
         self.language = UserDefaults.standard.string(forKey: Self.languageKey) ?? "ja"
+        WatchSessionManager.shared.activate()
         loadCachedData()
+        syncToWatch()
     }
 
     var isJapanese: Bool { language == "ja" }
@@ -99,6 +105,58 @@ final class AppState {
     func clearCache() {
         cache.clearAll()
         loadCachedData()
+        syncToWatch()
+    }
+
+    // MARK: - Apple Watch Sync
+
+    /// 今月・翌月・選択中の月のキャッシュをまとめて Apple Watch へ同期する。
+    func syncToWatch() {
+        let cal = Calendar.current
+        let now = Date()
+        var targetMonths: [(Int, Int)] = []
+
+        let curY = cal.component(.year, from: now)
+        let curM = cal.component(.month, from: now)
+        targetMonths.append((curY, curM))
+
+        if let nextMonthDate = cal.date(byAdding: .month, value: 1, to: now) {
+            targetMonths.append((
+                cal.component(.year, from: nextMonthDate),
+                cal.component(.month, from: nextMonthDate)
+            ))
+        }
+
+        if !targetMonths.contains(where: { $0.0 == selectedYear && $0.1 == selectedMonth }) {
+            targetMonths.append((selectedYear, selectedMonth))
+        }
+
+        var schedulesByDate: [String: ScheduleDTO] = [:]
+        var assignmentsById: [String: AssignmentDTO] = [:]
+
+        for (y, m) in targetMonths {
+            if let cachedScheds = cache.load([ScheduleDTO].self, forKey: "schedules_\(y)_\(m)") {
+                for s in cachedScheds {
+                    schedulesByDate[s.date] = s
+                }
+            }
+            if let cachedAssigns = cache.load(AssignmentsResponseDTO.self, forKey: "assignments_\(y)_\(m)") {
+                for a in cachedAssigns.assignments {
+                    assignmentsById[a.stableId] = a
+                }
+            }
+        }
+
+        let payload = WatchSyncPayload(
+            updatedAt: now,
+            language: language,
+            schedules: schedulesByDate.values.sorted { $0.date < $1.date },
+            assignments: assignmentsById.values.sorted {
+                if $0.date != $1.date { return $0.date < $1.date }
+                return $0.groupNumber < $1.groupNumber
+            }
+        )
+        watchSyncStatusMessage = WatchSessionManager.shared.sync(payload: payload, isJapanese: isJapanese)
     }
 
     // MARK: - Connection Test
@@ -152,6 +210,7 @@ final class AppState {
             schedules = fetched
             cache.save(fetched, forKey: monthKey("schedules"))
             isOfflineFallback = false
+            syncToWatch()
         } catch {
             isOfflineFallback = true
             lastError = error.localizedDescription
@@ -179,6 +238,7 @@ final class AppState {
             cache.save(AssignmentsResponseDTO(assignments: fetchedAssignments), forKey: monthKey("assignments"))
             cache.save(fetchedCounts, forKey: "counts_\(currentFiscalYear)")
             isOfflineFallback = false
+            syncToWatch()
         } catch {
             isOfflineFallback = true
             lastError = error.localizedDescription
@@ -413,6 +473,7 @@ final class AppState {
             cache.save(AssignmentsResponseDTO(assignments: a), forKey: monthKey("assignments"))
             cache.save(c, forKey: "counts_\(currentFiscalYear)")
             isOfflineFallback = false
+            syncToWatch()
             return res
         } catch {
             lastError = error.localizedDescription
@@ -429,6 +490,7 @@ final class AppState {
             let client = try makeClient()
             try await action(client)
             isOfflineFallback = false
+            syncToWatch()
         } catch {
             lastError = error.localizedDescription
         }
