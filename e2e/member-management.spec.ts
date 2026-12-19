@@ -51,15 +51,11 @@ test('E1.4 deactivate a member', async ({ page, request }) => {
 
   const initialRows = await page.locator('#members-body tr').count();
 
-  // 確認ダイアログを承認する
-  page.on('dialog', dialog => dialog.accept());
-
-  // 先頭の無効化ボタンをクリックする
+  // 先頭の無効化ボタンをクリックし、確認ダイアログを承認する
   await page.click('#members-body tr:first-child button:has-text("無効化")');
-  await page.waitForTimeout(500);
-
-  const afterRows = await page.locator('#members-body tr').count();
-  expect(afterRows).toBe(initialRows - 1);
+  await expect(page.locator('#confirm-dialog')).toBeVisible();
+  await page.click('[data-testid="confirm-ok"]');
+  await expect(page.locator('#members-body tr')).toHaveCount(initialRows - 1);
 });
 
 test('E1.5 show inactive members', async ({ page, request }) => {
@@ -67,16 +63,14 @@ test('E1.5 show inactive members', async ({ page, request }) => {
   await page.goto('/');
   await page.waitForSelector('#members-body tr');
 
-  // 確認ダイアログを承認する
-  page.on('dialog', dialog => dialog.accept());
-
   // 1件を無効化する
   await page.click('#members-body tr:first-child button:has-text("無効化")');
-  await page.waitForTimeout(500);
+  await expect(page.locator('#confirm-dialog')).toBeVisible();
+  await page.click('[data-testid="confirm-ok"]');
+  await expect(page.locator('#confirm-dialog')).not.toBeVisible();
 
   // 無効メンバー表示を確認する
   await page.check('#show-inactive');
-  await page.waitForTimeout(500);
 
   // 「無効」ステータスが表示されるはず
   await expect(page.locator('#members-body')).toContainText('無効');
@@ -89,5 +83,5 @@ test('E1.7 language switch to English', async ({ page }) => {
 
   await expect(page.locator('#app-title')).toHaveText('Leader Management');
   await expect(page.locator('#th-name')).toHaveText('Name');
-  await expect(page.locator('#th-gender')).toHaveText('Gender');
+  await expect(page.locator('#th-attributes')).toHaveText('Attributes');
 });

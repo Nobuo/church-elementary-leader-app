@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  /* Modern Web Guidance: prevent scroll chaining behind modal dialogs */
+  dialog:modal {
+    overscroll-behavior: contain;
+    margin: auto;
+  }
+
+  dialog::backdrop {
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Responsive table wrapper with container query stacked card layout on narrow screens */
+.responsive-table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.responsive-table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+@container (width < 640px) {
+  .responsive-table-wrapper table.stack-on-narrow,
+  .responsive-table-wrapper table.stack-on-narrow tbody,
+  .responsive-table-wrapper table.stack-on-narrow tr,
+  .responsive-table-wrapper table.stack-on-narrow td {
+    display: block;
+  }
+
+  .responsive-table-wrapper table.stack-on-narrow thead {
+    display: none;
+  }
+
+  .responsive-table-wrapper table.stack-on-narrow tr {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .responsive-table-wrapper table.stack-on-narrow td {
+    padding: 0.25rem 0;
+    border: none;
+    text-align: left !important;
+  }
+
+  .responsive-table-wrapper table.stack-on-narrow td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-right: 0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

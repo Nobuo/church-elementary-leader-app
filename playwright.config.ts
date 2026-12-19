@@ -12,7 +12,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'pnpm exec tsx src/main.ts',
+    command: 'NODE_ENV=production pnpm run build:web && pnpm exec tsx src/main.ts',
     port: 3001,
     env: {
       PORT: '3001',

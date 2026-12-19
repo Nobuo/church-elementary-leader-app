@@ -36,14 +36,14 @@ test('分級に切り替えた日に、画面から担当を追加できる', as
 
   // 空き枠から担当を追加する
   await vacantGroup.locator('button[data-action="start-assign"]').first().click();
-  const select = vacantGroup.locator('select.replace-select');
-  await expect(select).toBeVisible();
+  const candidateDialog = page.locator('#candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
 
-  const optionValue = await select.locator('option').nth(1).getAttribute('value');
-  expect(optionValue).toBeTruthy();
-  await select.selectOption(optionValue!);
-  await vacantGroup.getByRole('button', { name: '確定' }).click();
-  await page.waitForTimeout(1000);
+  const firstOption = candidateDialog.locator('.candidate-option').first();
+  await expect(firstOption).toBeVisible();
+  await firstOption.click();
+  await page.click('#btn-confirm-candidate');
+  await expect(candidateDialog).not.toBeVisible();
 
   // 追加した担当がグループ2に入り、空き枠が1つ減っているはず
   const updatedGroup = page.locator('.assignment-day').first().locator('.assignment-group').nth(1);

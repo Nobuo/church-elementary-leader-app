@@ -76,17 +76,18 @@ test('full scenario: register → schedule → assign → replace → export →
   const replaceBtn = page.locator('.replace-btn').first();
   if (await replaceBtn.isVisible()) {
     await replaceBtn.click();
-    await page.waitForTimeout(500);
-
-    const select = page.locator('.replace-select').first();
-    if (await select.isVisible()) {
-      const firstOption = await select.locator('option:not([value=""])').first().getAttribute('value');
-      if (firstOption) {
-        await select.selectOption(firstOption);
-        await page.locator('.replace-inline button:has-text("確定")').first().click();
-        await page.waitForTimeout(500);
-      }
+    const confirmDialog = page.locator('#confirm-dialog');
+    if (await confirmDialog.isVisible()) {
+      await page.click('[data-testid="confirm-ok"]');
     }
+
+    const candidateDialog = page.locator('#candidate-dialog');
+    await expect(candidateDialog).toBeVisible({ timeout: 10000 });
+    const firstCandidate = candidateDialog.locator('.candidate-option').first();
+    await expect(firstCandidate).toBeVisible({ timeout: 10000 });
+    await firstCandidate.click();
+    await page.click('#btn-confirm-candidate');
+    await expect(candidateDialog).not.toBeVisible();
   }
 
   // --- 手順11: 割り当て回数が表示される ---

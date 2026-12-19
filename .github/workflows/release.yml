@@ -70,6 +70,9 @@ jobs:
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Build frontend
+        run: pnpm run build:web
+
       # Cross-compile for all platforms from single runner
       - name: Build macOS ARM64
         run: bun build --compile --target=bun-darwin-arm64 ./src/main-bun.ts --outfile dist/leader-app-darwin-arm64
@@ -85,17 +88,19 @@ jobs:
           VERSION=${{ steps.version.outputs.VERSION }}
           mkdir -p staging/leader-app
           cp dist/leader-app-windows-x64.exe staging/leader-app/leader-app.exe
-          cp -r public staging/leader-app/public
+          cp -r dist/public staging/leader-app/public
           cd staging && zip -r ../dist/leader-app-${VERSION}-windows-x64.zip leader-app && cd ..
           rm -rf staging/leader-app
 
       # macOS版はLinux上でbunが付けたad-hoc署名がmacOS側で無効判定されるため、
-      # ここではアーカイブ化せず、バイナリのまま sign-macos ジョブへ渡す。
+      # ここではアーカイブ化せず、バイナリとビルド済みフロントを sign-macos ジョブへ渡す。
       - name: Upload macOS binaries for signing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: darwin-binaries
-          path: dist/leader-app-darwin-*
+          path: |
+            dist/leader-app-darwin-*
+            dist/public
           retention-days: 1
 
       - name: Upload Windows archive
@@ -143,7 +148,7 @@ jobs:
           for arch in arm64 x64; do
             mkdir -p "staging-${arch}/leader-app"
             cp "dist/leader-app-darwin-${arch}" "staging-${arch}/leader-app/leader-app"
-            cp -r public "staging-${arch}/leader-app/public"
+            cp -r dist/public "staging-${arch}/leader-app/public"
           done
 
       # 署名が有効かを「実際に起動して」確認する。codesign --verify だけでは
