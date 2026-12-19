@@ -33,6 +33,9 @@ cmd_install() {
   tmp_bin="$(mktemp "${INSTALL_DIR}/leader-app.tmp.XXXXXX")"
   trap 'rm -f "$tmp_bin"' EXIT
 
+  echo "[service] フロントエンドをビルド中..."
+  (cd "$REPO_ROOT" && pnpm run build:web)
+
   echo "[service] Bun バイナリをビルド中..."
   (cd "$REPO_ROOT" && "$bun_bin" build --compile ./src/main-bun.ts --outfile "$tmp_bin")
   chmod +x "$tmp_bin"
@@ -48,7 +51,7 @@ cmd_install() {
   mv "$tmp_bin" "${INSTALL_DIR}/leader-app"
   trap - EXIT
   rm -rf "${INSTALL_DIR}/public"
-  cp -R "${REPO_ROOT}/public" "${INSTALL_DIR}/public"
+  cp -R "${REPO_ROOT}/dist/public" "${INSTALL_DIR}/public"
 
   # LaunchAgent plist を生成
   cat >"$PLIST_PATH" <<EOF

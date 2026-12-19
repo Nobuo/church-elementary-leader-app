@@ -30,7 +30,7 @@ export function createServer(
 ): express.Express {
   const app = express();
 
-  // セキュリティヘッダー（インライン onclick ハンドラーを完全に除去するまで CSP は無効）
+  // セキュリティヘッダー（LAN/Tailscale HTTP 環境で upgrade-insecure-requests が干渉しないよう CSP は無効）
   app.use(helmet({ contentSecurityPolicy: false }));
 
   // API・MCP ルートのレート制限（テスト環境ではスキップ）
@@ -47,7 +47,7 @@ export function createServer(
   }
 
   app.use(express.json());
-  const publicDir = options?.staticDir ?? path.join(__dirname, '../../public');
+  const publicDir = options?.staticDir ?? path.join(__dirname, '../../dist/public');
   app.use(express.static(publicDir));
 
   const historyService = options?.db ? new HistoryService(options.db) : undefined;

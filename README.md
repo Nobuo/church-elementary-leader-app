@@ -339,7 +339,7 @@ pnpm run service:uninstall  # macOS 常駐サービスの停止・解除
 | 層 | 技術 |
 |----|------|
 | バックエンド | TypeScript (strict mode), Express 5, better-sqlite3（Node.js） / `bun:sqlite`（バイナリ）, Helmet, express-rate-limit |
-| フロントエンド | バニラ JavaScript（フレームワーク不使用） |
+| フロントエンド | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons |
 | データベース | SQLite（ファイルベース、WAL モード） |
 | API / モバイル | MCP（Streamable HTTP / JSON-RPC 2.0）, SwiftUI（iOS 17+ / watchOS 10+ / WidgetKit） |
 | テスト | Vitest 5（単体・結合）, Playwright（E2E）, Swift Package テスト |
@@ -356,7 +356,7 @@ DDD + クリーンアーキテクチャを採用しています:
 │   ├── application/     # ユースケース、DTO
 │   ├── infrastructure/  # SQLite リポジトリ、マイグレーション、操作履歴スナップショット、データ保存先・MCP トークン設定
 │   └── presentation/    # Express サーバー、REST / MCP / 履歴コントローラー、i18n
-├── public/              # バニラ JS フロントエンド（HTML / CSS / JS）
+├── frontend/            # React + TypeScript + Tailwind CSS フロントエンド（Vite で dist/public にビルド）
 ├── ios/                 # SwiftUI iOS / Apple Watch アプリ、WidgetKit、LeaderMCPCore パッケージ
 ├── scripts/             # ツールチェーン検証、macOS LaunchAgent サービス管理、検証スクリプト
 ├── tests/               # 単体・結合テスト（Vitest）

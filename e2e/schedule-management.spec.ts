@@ -76,12 +76,8 @@ test('E2.x generate fiscal year schedule via UI', async ({ page }) => {
   await page.selectOption('#fiscal-year', '2026');
   await page.selectOption('#month-select', '7');
 
-  page.once('dialog', async (dialog) => {
-    expect(dialog.message()).toContain('新規');
-    await dialog.accept();
-  });
-
   await page.click('#btn-generate-fiscal-year-schedule');
+  await expect(page.locator('[role="region"][aria-label="通知"]')).toContainText('新規');
 
   await expect(page.locator('.schedule-card')).toHaveCount(4, { timeout: 5000 });
 
@@ -97,11 +93,8 @@ test('E2.x fiscal year view shows the full year on one screen', async ({ page })
   await page.click('[data-page="schedules"]');
   await page.selectOption('#fiscal-year', '2026');
 
-  page.once('dialog', async (dialog) => {
-    await dialog.accept();
-  });
-
   await page.click('#btn-generate-fiscal-year-schedule');
+  await expect(page.locator('[role="region"][aria-label="通知"]')).toContainText('新規');
   await page.click('#btn-schedule-view-year');
 
   await expect(page.locator('#schedule-fiscal-year-list')).toBeVisible();

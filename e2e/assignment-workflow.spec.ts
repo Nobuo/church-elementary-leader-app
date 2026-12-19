@@ -48,34 +48,33 @@ test('E3.5-E3.7 member replacement with recommendations', async ({ page, request
   await page.click('#btn-generate-assignments');
   await page.waitForTimeout(1000);
 
-  // 過去日の置き換え確認ダイアログを承認する
-  page.on('dialog', async dialog => {
-    await dialog.accept();
-  });
-
   // 先頭の置き換えボタンをクリックする
   const replaceBtn = page.locator('.replace-btn').first();
   await replaceBtn.click();
 
-  // 候補API呼び出し後にドロップダウンが表示されるはず
-  const select = page.locator('.replace-select').first();
-  await expect(select).toBeVisible({ timeout: 10000 });
-
-  // ドロップダウンに回数付きの選択肢があることを確認する
-  const options = await select.locator('option').allTextContents();
-  expect(options.length).toBeGreaterThan(1); // 「--」だけではない
-
-  // 一部の選択肢には星印または回数マーカーが付くはず
-  const hasStarOrCount = options.some(o => o.includes('★') || o.includes('回') || o.includes('x'));
-  expect(hasStarOrCount).toBe(true);
-
-  // 候補を選択して確定する
-  const firstOption = await select.locator('option:not([value=""])').first().getAttribute('value');
-  if (firstOption) {
-    await select.selectOption(firstOption);
-    await page.locator('.replace-inline button:has-text("確定")').first().click();
-    await page.waitForTimeout(500);
+  // 過去日の置き換え確認ダイアログが表示された場合は承認する
+  const confirmDialog = page.locator('#confirm-dialog');
+  if (await confirmDialog.isVisible()) {
+    await page.click('[data-testid="confirm-ok"]');
   }
+
+  // 候補者選択モーダルが表示されるはず
+  const candidateDialog = page.locator('#candidate-dialog');
+  await expect(candidateDialog).toBeVisible({ timeout: 10000 });
+
+  const options = candidateDialog.locator('.candidate-option');
+  await expect(options.first()).toBeVisible({ timeout: 10000 });
+  const optionTexts = await options.allTextContents();
+  expect(optionTexts.length).toBeGreaterThan(0);
+
+  // 回数マーカーが付いているはず
+  const hasCount = optionTexts.some((o) => o.includes('回') || o.includes('x'));
+  expect(hasCount).toBe(true);
+
+  // 先頭の候補を選択して確定する
+  await options.first().click();
+  await page.click('#btn-confirm-candidate');
+  await expect(candidateDialog).not.toBeVisible();
 });
 
 test('E3.11-E3.12 clear button on future dates', async ({ page, request }) => {
@@ -97,18 +96,13 @@ test('E3.11-E3.12 clear button on future dates', async ({ page, request }) => {
     // 初期の割り当て件数を取得する
     const initialDays = await page.locator('.assignment-day').count();
 
-    // 確認ダイアログを承認する
-    page.on('dialog', async dialog => {
-      await dialog.accept();
-    });
-
-    // 最後のクリアボタンをクリックする
+    // 最後のクリアボタンをクリックして確認ダイアログを承認する
     await clearButtons.last().click();
-    await page.waitForTimeout(500);
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await page.click('[data-testid="confirm-ok"]');
 
     // 割り当て日数が減るはず
-    const afterDays = await page.locator('.assignment-day').count();
-    expect(afterDays).toBeLessThan(initialDays);
+    await expect(page.locator('.assignment-day')).toHaveCount(initialDays - 1);
   }
 });
 

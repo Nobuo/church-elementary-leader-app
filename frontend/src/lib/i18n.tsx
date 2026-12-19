@@ -1,4 +1,7 @@
-const I18N = {
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import type { AppLang, ConstraintViolation } from '@/types/api';
+
+const MESSAGES = {
   ja: {
     appTitle: 'リーダー管理',
     navMembers: 'メンバー管理',
@@ -7,6 +10,13 @@ const I18N = {
     year: '年度',
     month: '月',
     membersTitle: 'メンバー管理',
+    membersCount: '{count}名',
+    membersEmpty: '登録されているメンバーがいません',
+    membersFilterEmpty: '条件に一致するメンバーがいません',
+    searchMembersPlaceholder: '氏名・メモで検索...',
+    filterAll: 'すべて',
+    attributes: '属性',
+    constraintsAndSpouse: '制約・配偶者',
     name: '氏名',
     notes: 'メモ',
     gender: '性別',
@@ -49,7 +59,11 @@ const I18N = {
     fiscalYearGenerationResult: '年度分を生成しました。新規 {created} 件、既存 {existing} 件です。',
     fiscalYearEmpty: 'この年度のスケジュールはまだありません。',
     fiscalMonthEmpty: 'この月のスケジュールはまだありません。',
+    monthScheduleEmpty: 'この月のスケジュールはまだ生成されていません。',
     fiscalYearLoadError: '年度スケジュールを読み込めませんでした: {message}',
+    scheduleDetails: '詳細設定',
+    scheduleDetailsTitle: '{date} の詳細設定',
+    combinedClass: '合同',
     exclude: '除外する',
     include: '含める',
     excluded: '除外日',
@@ -59,6 +73,7 @@ const I18N = {
     ebtDay: 'EBT日',
     splitClass: '分級',
     splitClassDay: '分級あり',
+    splitType: '分級タイプ',
     splitTypeStandard: '1~3年 / 4~6年',
     splitTypeSeniorDiscussion: '1~4年 / 5~6年',
     leaderCount: 'リーダー人数',
@@ -83,12 +98,18 @@ const I18N = {
     importCreated: '新規登録',
     importUpdated: '更新',
     replace: '差し替え',
+    replaceTitle: '{date} — {name} を差し替え',
+    assignTitle: '{date} — 空き枠に割り当て',
+    searchCandidatesPlaceholder: '候補者を名前で絞り込み...',
+    noCandidates: '条件に合う候補者がいません',
     confirm: '確定',
     candidateRecommended: '候補',
     candidateManualOnly: '手動のみ',
     candidateNonRecommended: '非推奨',
     disableInputAssist: '入力サポート解除',
     assignmentCounts: '担当回数',
+    clickRowForDates: '行クリックで担当日を表示',
+    assignedDatesLabel: '担当日',
     max: '最大',
     min: '最少',
     average: '平均',
@@ -109,7 +130,7 @@ const I18N = {
     unassign: '外す',
     assign: '割り当て',
     unassignConfirm: 'このメンバーを外しますか？',
-    vacant: '---',
+    vacant: '空き枠',
     vacantTbd: '(未定)',
     unassignedWeeksInfo: '未割り当ての週が{count}件あります',
     reactivate: '有効化',
@@ -137,16 +158,24 @@ const I18N = {
     'violations.tooFew': '少なすぎ',
     upperShort: '高',
     lowerShort: '低',
+    eventNameJaLabel: 'イベント名（日本語）',
+    eventNameEnLabel: 'イベント名（英語）',
     eventNamePlaceholderJa: 'イベント名(日)',
     eventNamePlaceholderEn: 'Event Name(EN)',
-    historyBtn: '🕒 履歴',
+    historyBtn: '履歴',
     historyTitle: '操作履歴・版を戻す',
     historyDesc: '変更直前の状態が自動保存されています（最新100件）。復元時も現在の状態が自動バックアップされます。',
     historyEmpty: 'まだ操作履歴がありません。',
     historyRestore: 'この時点に戻す',
     historyRestoreConfirm: '版 #{id}（{action}）の時点に戻しますか？現在の状態は自動でバックアップされます。',
     historyRestored: '版 #{id} の時点に復元しました（直前の状態は #{backupId} にバックアップされました）。',
-    close: '閉じる',
+    savedToast: '保存しました',
+    updatedToast: '更新しました',
+    clearedToast: 'クリアしました',
+    generatedToast: '生成しました',
+    confirmActionTitle: '確認',
+    loading: '読み込み中...',
+    notificationsLabel: '通知',
   },
   en: {
     appTitle: 'Leader Management',
@@ -156,6 +185,13 @@ const I18N = {
     year: 'Year',
     month: 'Month',
     membersTitle: 'Member Management',
+    membersCount: '{count}',
+    membersEmpty: 'No members registered yet',
+    membersFilterEmpty: 'No members match your filter',
+    searchMembersPlaceholder: 'Search by name or note...',
+    filterAll: 'All',
+    attributes: 'Attributes',
+    constraintsAndSpouse: 'Constraints / Spouse',
     name: 'Name',
     notes: 'Notes',
     gender: 'Gender',
@@ -198,7 +234,11 @@ const I18N = {
     fiscalYearGenerationResult: 'Generated fiscal year schedules. New: {created}, existing: {existing}.',
     fiscalYearEmpty: 'No schedules yet for this fiscal year.',
     fiscalMonthEmpty: 'No schedules yet for this month.',
+    monthScheduleEmpty: 'No schedules generated for this month yet.',
     fiscalYearLoadError: 'Could not load fiscal year schedules: {message}',
+    scheduleDetails: 'Details',
+    scheduleDetailsTitle: 'Settings for {date}',
+    combinedClass: 'Combined',
     exclude: 'Exclude',
     include: 'Include',
     excluded: 'Excluded',
@@ -208,6 +248,7 @@ const I18N = {
     ebtDay: 'EBT Day',
     splitClass: 'Split',
     splitClassDay: 'Split Class',
+    splitType: 'Split Type',
     splitTypeStandard: 'Grades 1-3 / 4-6',
     splitTypeSeniorDiscussion: 'Grades 1-4 / 5-6',
     leaderCount: 'Leader count',
@@ -232,18 +273,24 @@ const I18N = {
     importCreated: 'Created',
     importUpdated: 'Updated',
     replace: 'Replace',
+    replaceTitle: '{date} — Replace {name}',
+    assignTitle: '{date} — Assign Member',
+    searchCandidatesPlaceholder: 'Filter candidates by name...',
+    noCandidates: 'No matching candidates',
     confirm: 'Confirm',
     candidateRecommended: 'Candidates',
     candidateManualOnly: 'Manual only',
     candidateNonRecommended: 'Not recommended',
     disableInputAssist: 'Disable input assist',
     assignmentCounts: 'Assignment Counts',
+    clickRowForDates: 'Click row to view dates',
+    assignedDatesLabel: 'Dates',
     max: 'Max',
     min: 'Min',
     average: 'Avg',
     tooMany: 'Too many',
     tooFew: 'Too few',
-    times: 'times',
+    times: 'x',
     difference: 'Diff',
     clear: 'Clear',
     clearConfirm: 'Clear assignments for this date?',
@@ -258,7 +305,7 @@ const I18N = {
     unassign: 'Remove',
     assign: 'Assign',
     unassignConfirm: 'Remove this member?',
-    vacant: '---',
+    vacant: 'Vacant',
     vacantTbd: '(TBD)',
     unassignedWeeksInfo: '{count} week(s) have no assignments yet',
     reactivate: 'Reactivate',
@@ -286,72 +333,141 @@ const I18N = {
     'violations.tooFew': 'too few',
     upperShort: 'U',
     lowerShort: 'L',
+    eventNameJaLabel: 'Event Name (JA)',
+    eventNameEnLabel: 'Event Name (EN)',
     eventNamePlaceholderJa: 'Event Name (JA)',
     eventNamePlaceholderEn: 'Event Name (EN)',
-    historyBtn: '🕒 History',
+    historyBtn: 'History',
     historyTitle: 'Version History & Restore',
     historyDesc: 'States before each change are auto-saved (up to 100 versions). Current state is also backed up before restoring.',
     historyEmpty: 'No history snapshots yet.',
     historyRestore: 'Restore',
     historyRestoreConfirm: 'Restore to version #{id} ({action})? Your current state will be backed up automatically.',
     historyRestored: 'Restored to version #{id} (previous state backed up as #{backupId}).',
-    close: 'Close',
+    savedToast: 'Saved',
+    updatedToast: 'Updated',
+    clearedToast: 'Cleared',
+    generatedToast: 'Generated',
+    confirmActionTitle: 'Confirm',
+    loading: 'Loading...',
+    notificationsLabel: 'Notifications',
+  },
+} as const;
+
+export type MessageKey = keyof typeof MESSAGES.ja;
+
+const HISTORY_ACTION_LABELS: Record<AppLang, Record<string, string>> = {
+  ja: {
+    register_member: 'メンバー追加の前',
+    update_member: 'メンバー編集の前',
+    deactivate_member: 'メンバー無効化の前',
+    reactivate_member: 'メンバー有効化の前',
+    generate_monthly_schedule: 'スケジュール生成の前',
+    toggle_schedule_exclusion: '除外日切替の前',
+    toggle_schedule_event: 'イベント日切替の前',
+    toggle_schedule_ebt: 'EBT日切替の前',
+    toggle_schedule_split_class: '分級日切替の前',
+    toggle_schedule_splitClass: '分級日切替の前',
+    set_schedule_event_name: 'イベント名変更の前',
+    update_schedule_split_type: '分級タイプ変更の前',
+    update_schedule_leader_count: 'リーダー人数変更の前',
+    generate_monthly_assignments: '割り当て自動生成の前',
+    adjust_assignment: 'メンバー交代の前',
+    unassign_member: '担当解除の前',
+    assign_to_vacant_slot: '空き枠割り当ての前',
+    create_assignment_group: 'グループ作成の前',
+    delete_assignments_by_date: '日別割り当てクリアの前',
+    delete_monthly_assignments: '月一括クリアの前',
+  },
+  en: {
+    register_member: 'Before adding member',
+    update_member: 'Before editing member',
+    deactivate_member: 'Before deactivating member',
+    reactivate_member: 'Before reactivating member',
+    generate_monthly_schedule: 'Before generating schedule',
+    toggle_schedule_exclusion: 'Before toggling exclusion',
+    toggle_schedule_event: 'Before toggling event',
+    toggle_schedule_ebt: 'Before toggling EBT',
+    toggle_schedule_split_class: 'Before toggling split class',
+    toggle_schedule_splitClass: 'Before toggling split class',
+    set_schedule_event_name: 'Before updating event name',
+    update_schedule_split_type: 'Before updating split type',
+    update_schedule_leader_count: 'Before updating leader count',
+    generate_monthly_assignments: 'Before auto-generating assignments',
+    adjust_assignment: 'Before replacing member',
+    unassign_member: 'Before unassigning member',
+    assign_to_vacant_slot: 'Before assigning to vacant slot',
+    create_assignment_group: 'Before creating assignment group',
+    delete_assignments_by_date: 'Before clearing daily assignments',
+    delete_monthly_assignments: 'Before clearing monthly assignments',
   },
 };
 
-let currentLang = 'ja';
-
-function t(key) {
-  return I18N[currentLang][key] || key;
+interface I18nContextValue {
+  lang: AppLang;
+  setLang: (lang: AppLang) => void;
+  t: (key: MessageKey, params?: Record<string, string | number>) => string;
+  translateViolation: (v: ConstraintViolation) => string;
+  formatHistoryAction: (action: string) => string;
 }
 
-function setLanguage(lang) {
-  currentLang = lang;
-  updateUILanguage();
+const I18nContext = createContext<I18nContextValue | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLang] = useState<AppLang>('ja');
+
+  const t = (key: MessageKey, params?: Record<string, string | number>): string => {
+    const dict = MESSAGES[lang] as Record<string, string>;
+    let text = dict[key] ?? key;
+    if (params) {
+      text = text.replace(/\{(\w+)\}/g, (_, k: string) =>
+        params[k] !== undefined ? String(params[k]) : `{${k}}`,
+      );
+    }
+    return text;
+  };
+
+  const translateViolation = (v: ConstraintViolation): string => {
+    if (!v.messageKey) return v.message;
+    const dict = MESSAGES[lang] as Record<string, string>;
+    const template = dict[v.messageKey];
+    if (!template) return v.message;
+    const params: Record<string, string | number> = { ...(v.messageParams ?? {}) };
+    if (params.direction) {
+      const dirKey = `violations.${params.direction}`;
+      params.direction = dict[dirKey] ?? params.direction;
+    }
+    return template.replace(/\{(\w+)\}/g, (_, k: string) =>
+      params[k] !== undefined ? String(params[k]) : k,
+    );
+  };
+
+  const formatHistoryAction = (action: string): string => {
+    if (action.startsWith('restore_backup:#')) {
+      const targetId = action.slice('restore_backup:#'.length);
+      return lang === 'ja'
+        ? `版 #${targetId} へ復元する直前のバックアップ`
+        : `Auto-backup before restoring #${targetId}`;
+    }
+    const match = action.match(/^([a-zA-Z0-9_]+)(?:\s*\((.+)\))?$/);
+    if (match) {
+      const base = match[1];
+      const detail = match[2];
+      const label = HISTORY_ACTION_LABELS[lang]?.[base] ?? base;
+      return detail ? `${label} (${detail})` : label;
+    }
+    return action;
+  };
+
+  return (
+    <I18nContext.Provider value={{ lang, setLang, t, translateViolation, formatHistoryAction }}>
+      {children}
+    </I18nContext.Provider>
+  );
 }
 
-function updateUILanguage() {
-  document.getElementById('app-title').textContent = t('appTitle');
-  document.getElementById('nav-members').textContent = t('navMembers');
-  document.getElementById('nav-schedules').textContent = t('navSchedules');
-  document.getElementById('nav-assignments').textContent = t('navAssignments');
-  document.getElementById('label-year').textContent = t('year');
-  document.getElementById('label-month').textContent = t('month');
-  document.getElementById('members-title').textContent = t('membersTitle');
-  document.getElementById('btn-add-member').textContent = t('add');
-  document.getElementById('label-show-inactive').textContent = t('showInactive');
-  document.getElementById('th-name').textContent = t('name');
-  document.getElementById('th-notes').textContent = t('notes');
-  document.getElementById('th-gender').textContent = t('gender');
-  document.getElementById('th-language').textContent = t('language');
-  document.getElementById('th-grade').textContent = t('gradeGroup');
-  document.getElementById('th-type').textContent = t('memberType');
-  document.getElementById('th-same-gender').textContent = t('sameGenderOnly');
-  document.getElementById('th-spouse').textContent = t('spouse');
-  document.getElementById('th-available-dates').textContent = t('availableDates');
-  document.getElementById('th-status').textContent = t('status');
-  document.getElementById('th-actions').textContent = t('actions');
-  document.getElementById('schedules-title').textContent = t('schedulesTitle');
-  document.getElementById('btn-schedule-view-month').textContent = t('scheduleViewMonth');
-  document.getElementById('btn-schedule-view-year').textContent = t('scheduleViewYear');
-  document.getElementById('btn-generate-schedule').textContent = t('generateSchedule');
-  document.getElementById('btn-generate-fiscal-year-schedule').textContent = t('generateFiscalYearSchedule');
-  document.getElementById('assignments-title').textContent = t('assignmentsTitle');
-  document.getElementById('btn-generate-assignments').textContent = t('autoGenerate');
-  document.getElementById('btn-clear-month').textContent = t('clearMonth');
-  document.getElementById('btn-export-csv').textContent = t('exportCsv');
-  document.getElementById('btn-export-line').textContent = t('exportLine');
-  document.getElementById('btn-export-members-csv').textContent = t('exportMembersCsv');
-  document.getElementById('btn-import-members-csv').textContent = t('importMembersCsv');
-  document.getElementById('label-notes').textContent = t('notes');
-  const excludeAutoAssignLabel = document.getElementById('label-exclude-auto-assign');
-  if (excludeAutoAssignLabel) excludeAutoAssignLabel.textContent = t('excludeFromAutoAssign');
-  const histBtn = document.getElementById('btn-open-history');
-  if (histBtn) histBtn.textContent = t('historyBtn');
-  const histTitle = document.getElementById('history-title');
-  if (histTitle) histTitle.textContent = t('historyTitle');
-  const histDesc = document.getElementById('history-desc');
-  if (histDesc) histDesc.textContent = t('historyDesc');
-  const histClose = document.getElementById('btn-close-history');
-  if (histClose) histClose.textContent = t('close');
+export function useI18n() {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error('useI18n must be used within I18nProvider');
+  return ctx;
 }
