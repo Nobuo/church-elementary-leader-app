@@ -9,6 +9,7 @@ import {
   Plus,
   AlertTriangle,
   StickyNote,
+  Repeat,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -24,7 +25,17 @@ import {
 } from '@/features/assignments/CandidatePickerDialog';
 import { AssignmentCountsCard } from '@/features/assignments/AssignmentCountsCard';
 import { LineExportDialog } from '@/features/assignments/LineExportDialog';
-import { formatSundayLabel, getCalendarYear, getTodayIsoDate } from '@/lib/date';
+import {
+  analyzeFourWeekRepeats,
+  makeMemberDateKey,
+} from '@/features/assignments/four-week-frequency';
+import {
+  formatShortDate,
+  formatSundayLabel,
+  getAdjacentMonth,
+  getCalendarYear,
+  getTodayIsoDate,
+} from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
   AssignmentCountsResult,
@@ -45,9 +56,11 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
   const { confirm } = useConfirm();
 
   const [assignments, setAssignments] = useState<AssignmentDto[]>([]);
+  const [adjacentAssignments, setAdjacentAssignments] = useState<AssignmentDto[]>([]);
   const [scheduleMap, setScheduleMap] = useState<Record<string, ScheduleDto>>({});
   const [countsData, setCountsData] = useState<AssignmentCountsResult | null>(null);
   const [violations, setViolations] = useState<ConstraintViolation[]>([]);
+  const [focusedRepeatMemberId, setFocusedRepeatMemberId] = useState<string | null>(null);
   const [pickerRequest, setPickerRequest] = useState<CandidatePickerRequest | null>(null);
   const [notePreview, setNotePreview] = useState<{ name: string; notes: string } | null>(null);
   const [lineDialogOpen, setLineDialogOpen] = useState(false);
@@ -56,11 +69,18 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
   const calYear = getCalendarYear(fiscalYear, month);
 
   const loadData = useCallback(async () => {
-    const [countsRes, schedulesRes, assignmentsRes] = await Promise.allSettled([
-      api.getAssignmentCounts(fiscalYear),
-      api.listSchedules(calYear, month),
-      api.listAssignments(calYear, month),
-    ]);
+    const prev = getAdjacentMonth(calYear, month, -1);
+    const next = getAdjacentMonth(calYear, month, 1);
+    const isValidApiYear = (y: number) => y >= 2000 && y <= 2100;
+
+    const [countsRes, schedulesRes, assignmentsRes, prevAssignmentsRes, nextAssignmentsRes] =
+      await Promise.allSettled([
+        api.getAssignmentCounts(fiscalYear),
+        api.listSchedules(calYear, month),
+        api.listAssignments(calYear, month),
+        isValidApiYear(prev.year) ? api.listAssignments(prev.year, prev.month) : Promise.resolve([]),
+        isValidApiYear(next.year) ? api.listAssignments(next.year, next.month) : Promise.resolve([]),
+      ]);
 
     if (countsRes.status === 'fulfilled') {
       setCountsData(countsRes.value);
@@ -81,12 +101,30 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
     } else {
       setAssignments([]);
     }
+
+    const adjacent: AssignmentDto[] = [];
+    if (prevAssignmentsRes.status === 'fulfilled') adjacent.push(...prevAssignmentsRes.value);
+    if (nextAssignmentsRes.status === 'fulfilled') adjacent.push(...nextAssignmentsRes.value);
+    setAdjacentAssignments(adjacent);
   }, [fiscalYear, calYear, month]);
 
   useEffect(() => {
     setViolations([]);
+    setFocusedRepeatMemberId(null);
     void loadData();
   }, [loadData, refreshSignal]);
+
+  const fourWeekRepeats = useMemo(
+    () => analyzeFourWeekRepeats(assignments, adjacentAssignments),
+    [assignments, adjacentAssignments],
+  );
+
+  const activeFocusedMemberId = useMemo(() => {
+    if (!focusedRepeatMemberId) return null;
+    return fourWeekRepeats.summary.some((item) => item.memberId === focusedRepeatMemberId)
+      ? focusedRepeatMemberId
+      : null;
+  }, [focusedRepeatMemberId, fourWeekRepeats.summary]);
 
   const memberCountMap = useMemo(() => {
     const map: Record<string, number> = {};
@@ -342,6 +380,49 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         </div>
       )}
 
+      {fourWeekRepeats.summary.length > 0 && (
+        <div
+          id="four-week-repeats-summary"
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950"
+        >
+          <div className="mb-2 flex items-center gap-2 font-semibold text-amber-900">
+            <Repeat className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{t('fourWeekRepeatSummaryTitle', { count: fourWeekRepeats.summary.length })}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {fourWeekRepeats.summary.map((item) => {
+              const isFocused = activeFocusedMemberId === item.memberId;
+              const datesLabel = item.dates.map(formatShortDate).join(', ');
+              return (
+                <button
+                  key={item.memberId}
+                  type="button"
+                  aria-pressed={isFocused}
+                  onClick={() =>
+                    setFocusedRepeatMemberId((prev) =>
+                      prev === item.memberId ? null : item.memberId,
+                    )
+                  }
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors cursor-pointer',
+                    isFocused
+                      ? 'border-amber-500 bg-amber-200/90 font-semibold text-amber-950 shadow-xs'
+                      : 'border-amber-300 bg-white/90 text-amber-950 hover:border-amber-400 hover:bg-amber-100/70',
+                  )}
+                >
+                  <span className="font-semibold">{item.memberName}</span>
+                  <span className="rounded bg-orange-100 px-1 py-0.5 text-[11px] font-bold leading-none text-orange-900 tabular-nums">
+                    {t('fourWeekRepeatBadge', { count: item.maxCountIn4Weeks })}
+                  </span>
+                  <span className="text-amber-800 tabular-nums">({datesLabel})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div id="assignments-list" className="space-y-3">
         {groupedByDate.length === 0 ? (
           <Card className="border-dashed p-8 text-center text-sm text-slate-500">
@@ -416,15 +497,27 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                               Boolean(g.gradeGroup) &&
                               m.gradeGroup !== g.gradeGroup;
                             const hasWarning = warningMemberIds.has(m.id);
+                            const repeatInfo = fourWeekRepeats.byMemberDate.get(
+                              makeMemberDateKey(m.id, date),
+                            );
+                            const isFourWeekRepeat = Boolean(repeatInfo);
+                            const isFocusedMember = activeFocusedMemberId === m.id;
+                            const nearbyDatesLabel = repeatInfo
+                              ? repeatInfo.nearbyDates.map(formatShortDate).join(', ')
+                              : '';
 
                             return (
                               <div
                                 key={m.id}
+                                data-four-week-repeat={isFourWeekRepeat ? 'true' : undefined}
                                 className={cn(
                                   'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition-colors',
                                   hasWarning
                                     ? 'border-red-300 bg-red-50'
-                                    : 'border-slate-200 bg-slate-50/70 hover:border-blue-200 hover:bg-white',
+                                    : isFourWeekRepeat
+                                      ? 'border-amber-300 bg-amber-50/90 hover:border-amber-400 hover:bg-amber-50'
+                                      : 'border-slate-200 bg-slate-50/70 hover:border-blue-200 hover:bg-white',
+                                  isFocusedMember && 'ring-2 ring-amber-500 ring-offset-1',
                                 )}
                               >
                                 <span
@@ -465,6 +558,26 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                                 {count != null && (
                                   <span className="text-xs text-slate-500 tabular-nums">
                                     ({count})
+                                  </span>
+                                )}
+
+                                {repeatInfo && (
+                                  <span
+                                    className="four-week-repeat-badge inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-orange-900 tabular-nums"
+                                    title={t('fourWeekRepeatTooltip', {
+                                      count: repeatInfo.countIn4Weeks,
+                                      dates: nearbyDatesLabel,
+                                    })}
+                                    aria-label={t('fourWeekRepeatTooltip', {
+                                      count: repeatInfo.countIn4Weeks,
+                                      dates: nearbyDatesLabel,
+                                    })}
+                                  >
+                                    <Repeat className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>
+                                      {t('fourWeekRepeatBadge', { count: repeatInfo.countIn4Weeks })}{' '}
+                                      ({nearbyDatesLabel})
+                                    </span>
                                   </span>
                                 )}
 

@@ -29,3 +29,20 @@ export function formatSundayLabel(dateStr: string, lang: AppLang): string {
 export function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
+
+export function getAdjacentMonth(
+  year: number,
+  month: number,
+  delta: -1 | 1,
+): { year: number; month: number } {
+  if (delta === -1) {
+    return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  }
+  return month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+}
+
+export function formatShortDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${Number(parts[1])}/${Number(parts[2])}`;
+}
