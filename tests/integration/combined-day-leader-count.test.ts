@@ -16,13 +16,15 @@ describe('合同日・イベント日のリーダー人数（3人 / 4人）切�
   const testYear = new Date().getFullYear() + 1;
   const month = 5;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   async function groupsOn(date: string): Promise<GroupDto[]> {
-    const res = await t.request
-      .get(`/api/assignments?year=${testYear}&month=${month}`)
-      .expect(200);
+    const res = await t.request.get(`/api/assignments?year=${testYear}&month=${month}`).expect(200);
     return (res.body as GroupDto[]).filter((a) => a.date === date);
   }
 
@@ -125,7 +127,8 @@ describe('合同日・イベント日のリーダー人数（3人 / 4人）切�
     // 3. 4人目（非HELPER）を追加する
     const assignedIds = new Set(afterChange[0].members.map((m) => m.id));
     const fourth = members.find(
-      (m: { id: string; memberType: string }) => !assignedIds.has(m.id) && m.memberType !== 'HELPER',
+      (m: { id: string; memberType: string }) =>
+        !assignedIds.has(m.id) && m.memberType !== 'HELPER',
     );
     expect(fourth).toBeTruthy();
 

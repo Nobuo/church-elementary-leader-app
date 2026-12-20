@@ -78,8 +78,12 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         api.getAssignmentCounts(fiscalYear),
         api.listSchedules(calYear, month),
         api.listAssignments(calYear, month),
-        isValidApiYear(prev.year) ? api.listAssignments(prev.year, prev.month) : Promise.resolve([]),
-        isValidApiYear(next.year) ? api.listAssignments(next.year, next.month) : Promise.resolve([]),
+        isValidApiYear(prev.year)
+          ? api.listAssignments(prev.year, prev.month)
+          : Promise.resolve([]),
+        isValidApiYear(next.year)
+          ? api.listAssignments(next.year, next.month)
+          : Promise.resolve([]),
       ]);
 
     if (countsRes.status === 'fulfilled') {
@@ -286,10 +290,7 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
     }
   };
 
-  const handleConfirmCandidate = async (
-    req: CandidatePickerRequest,
-    selectedMemberId: string,
-  ) => {
+  const handleConfirmCandidate = async (req: CandidatePickerRequest, selectedMemberId: string) => {
     try {
       if (req.mode === 'replace') {
         if (!req.assignmentId || !req.oldMemberId) return;
@@ -331,7 +332,12 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button id="btn-generate-assignments" variant="primary" size="sm" onClick={handleGenerate}>
+          <Button
+            id="btn-generate-assignments"
+            variant="primary"
+            size="sm"
+            onClick={handleGenerate}
+          >
             <Sparkles className="h-3.5 w-3.5" />
             <span>{t('autoGenerate')}</span>
           </Button>
@@ -343,7 +349,9 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
             id="btn-export-csv"
             variant="outline"
             size="sm"
-            onClick={() => window.open(`/api/assignments/export/csv?year=${calYear}&month=${month}&lang=${lang}`)}
+            onClick={() =>
+              window.open(`/api/assignments/export/csv?year=${calYear}&month=${month}&lang=${lang}`)
+            }
           >
             <Download className="h-3.5 w-3.5" />
             <span>{t('exportCsv')}</span>
@@ -388,7 +396,9 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         >
           <div className="mb-2 flex items-center gap-2 font-semibold text-amber-900">
             <Repeat className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-            <span>{t('fourWeekRepeatSummaryTitle', { count: fourWeekRepeats.summary.length })}</span>
+            <span>
+              {t('fourWeekRepeatSummaryTitle', { count: fourWeekRepeats.summary.length })}
+            </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {fourWeekRepeats.summary.map((item) => {
@@ -575,7 +585,9 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                                   >
                                     <Repeat className="h-3 w-3 shrink-0" aria-hidden="true" />
                                     <span>
-                                      {t('fourWeekRepeatBadge', { count: repeatInfo.countIn4Weeks })}{' '}
+                                      {t('fourWeekRepeatBadge', {
+                                        count: repeatInfo.countIn4Weeks,
+                                      })}{' '}
                                       ({nearbyDatesLabel})
                                     </span>
                                   </span>
@@ -587,13 +599,7 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                                     title={t('replace')}
                                     aria-label={`${m.name} ${t('replace')}`}
                                     onClick={() =>
-                                      void handleStartReplace(
-                                        date,
-                                        g,
-                                        m.id,
-                                        m.name,
-                                        assignedOnDate,
-                                      )
+                                      void handleStartReplace(date, g, m.id, m.name, assignedOnDate)
                                     }
                                     className="replace-btn rounded p-1 text-slate-500 hover:bg-blue-50 hover:text-blue-600 cursor-pointer"
                                   >
@@ -644,11 +650,7 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         onConfirm={handleConfirmCandidate}
       />
 
-      <LineExportDialog
-        open={lineDialogOpen}
-        text={lineText}
-        onOpenChange={setLineDialogOpen}
-      />
+      <LineExportDialog open={lineDialogOpen} text={lineText} onOpenChange={setLineDialogOpen} />
 
       <Dialog
         id="member-note-dialog"

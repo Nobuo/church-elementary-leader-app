@@ -2,7 +2,8 @@ import type { Migration } from './migration.js';
 
 export const migration013: Migration = {
   version: 13,
-  description: 'Add leader_count to schedules and member_id_4 to assignments for 4-member combined days',
+  description:
+    'Add leader_count to schedules and member_id_4 to assignments for 4-member combined days',
   up(db) {
     db.exec('ALTER TABLE schedules ADD COLUMN leader_count INTEGER NOT NULL DEFAULT 3');
     db.exec('ALTER TABLE assignments ADD COLUMN member_id_4 TEXT DEFAULT NULL');

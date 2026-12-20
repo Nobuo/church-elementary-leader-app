@@ -59,9 +59,7 @@ export function getAssignmentCounts(
     }
 
     const assignedScheduleIds = new Set(allAssignments.map((a) => a.scheduleId));
-    unassignedWeeks = activeSchedules.filter(
-      (s) => !assignedScheduleIds.has(s.id),
-    ).length;
+    unassignedWeeks = activeSchedules.filter((s) => !assignedScheduleIds.has(s.id)).length;
   }
 
   const memberCounts: AssignmentCountDto[] = members

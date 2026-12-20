@@ -1,5 +1,12 @@
 import type { AppDatabase } from './app-database.js';
-import { AssignmentId, ScheduleId, MemberId, asAssignmentId, asScheduleId, asMemberId } from '@shared/types';
+import {
+  AssignmentId,
+  ScheduleId,
+  MemberId,
+  asAssignmentId,
+  asScheduleId,
+  asMemberId,
+} from '@shared/types';
 import { Assignment } from '@domain/entities/assignment';
 import { AssignmentRepository } from '@domain/repositories/assignment-repository';
 
@@ -112,7 +119,10 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
           JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND a.member_id_4 IS NOT NULL
         ) GROUP BY member_id`,
       )
-      .all(fiscalYear, fiscalYear, fiscalYear, fiscalYear) as { member_id: string; count: number }[];
+      .all(fiscalYear, fiscalYear, fiscalYear, fiscalYear) as {
+      member_id: string;
+      count: number;
+    }[];
     const map = new Map<MemberId, number>();
     for (const row of rows) {
       map.set(asMemberId(row.member_id), row.count);

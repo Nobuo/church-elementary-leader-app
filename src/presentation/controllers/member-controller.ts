@@ -48,15 +48,19 @@ export function createMemberController(memberRepo: MemberRepository): Router {
     res.send(csv);
   });
 
-  router.post('/import/csv', express.text({ type: 'text/*', limit: '5mb' }), (req: Request, res: Response) => {
-    const csvContent = typeof req.body === 'string' ? req.body : '';
-    if (!csvContent.trim()) {
-      res.status(400).json({ error: 'CSV content is empty' });
-      return;
-    }
-    const result = importMembersCsv(csvContent, memberRepo);
-    res.json(result);
-  });
+  router.post(
+    '/import/csv',
+    express.text({ type: 'text/*', limit: '5mb' }),
+    (req: Request, res: Response) => {
+      const csvContent = typeof req.body === 'string' ? req.body : '';
+      if (!csvContent.trim()) {
+        res.status(400).json({ error: 'CSV content is empty' });
+        return;
+      }
+      const result = importMembersCsv(csvContent, memberRepo);
+      res.json(result);
+    },
+  );
 
   router.post('/:id/deactivate', (req: Request, res: Response) => {
     const result = deactivateMember(String(req.params.id), memberRepo);

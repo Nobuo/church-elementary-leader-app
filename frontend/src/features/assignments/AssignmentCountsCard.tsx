@@ -78,7 +78,8 @@ export function AssignmentCountsCard({ data }: AssignmentCountsCardProps) {
       <div id="counts-list" className="divide-y divide-slate-100">
         {members.map((m) => {
           const pct = Math.round((m.count / maxCount) * 100);
-          const isTooMany = !hasUnassigned && summary.average > 0 && m.count > summary.average * 1.5;
+          const isTooMany =
+            !hasUnassigned && summary.average > 0 && m.count > summary.average * 1.5;
           const isTooFew =
             !hasUnassigned && summary.average > 0 && m.count < summary.average * 0.5 && m.count > 0;
           const expanded = expandedIds.has(m.id);

@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { createTestApp, seedStandardMembers, seedSchedule, seedAssignments, type TestApp } from './helpers/setup';
+import {
+  createTestApp,
+  seedStandardMembers,
+  seedSchedule,
+  seedAssignments,
+  type TestApp,
+} from './helpers/setup';
 
 describe('Bulk clear assignments', () => {
   let t: TestApp;
@@ -8,7 +14,9 @@ describe('Bulk clear assignments', () => {
     t = createTestApp();
     await seedStandardMembers(t.request);
   });
-  afterEach(() => { t.close(); });
+  afterEach(() => {
+    t.close();
+  });
 
   it('clears all assignments for a future month', async () => {
     // 常に未来日になるよう、十分先の月を使う

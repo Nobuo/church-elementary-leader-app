@@ -3,7 +3,14 @@ import { Plus, X } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import type { Gender, GradeGroup, MemberDto, MemberFormInput, MemberLanguage, MemberType } from '@/types/api';
+import type {
+  Gender,
+  GradeGroup,
+  MemberDto,
+  MemberFormInput,
+  MemberLanguage,
+  MemberType,
+} from '@/types/api';
 
 interface MemberFormDialogProps {
   open: boolean;
@@ -128,7 +135,10 @@ export function MemberFormDialog({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="form-gender" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="form-gender"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               {t('gender')}
             </label>
             <select
@@ -143,7 +153,10 @@ export function MemberFormDialog({
           </div>
 
           <div>
-            <label htmlFor="form-language" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="form-language"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               {t('language')}
             </label>
             <select
@@ -196,7 +209,10 @@ export function MemberFormDialog({
 
         {memberType === 'PARENT_COUPLE' && (
           <div id="spouse-group">
-            <label htmlFor="form-spouse" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="form-spouse"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               {t('spouse')}
             </label>
             <select

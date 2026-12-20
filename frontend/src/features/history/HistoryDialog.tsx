@@ -67,10 +67,7 @@ export function HistoryDialog({ open, onOpenChange, onRestored }: HistoryDialogP
 
     try {
       const res = await api.restoreHistory(entry.id);
-      toast(
-        t('historyRestored', { id: res.restoredId, backupId: res.backupId }),
-        'success',
-      );
+      toast(t('historyRestored', { id: res.restoredId, backupId: res.backupId }), 'success');
       await loadHistory();
       onRestored();
     } catch (err) {
@@ -95,7 +92,10 @@ export function HistoryDialog({ open, onOpenChange, onRestored }: HistoryDialogP
         </Button>
       }
     >
-      <div id="history-list" className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <div
+        id="history-list"
+        className="divide-y divide-slate-100 rounded-lg border border-slate-200"
+      >
         {loading ? (
           <p className="p-6 text-center text-sm text-slate-500">{t('loading')}</p>
         ) : error ? (

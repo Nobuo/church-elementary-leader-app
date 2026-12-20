@@ -5,8 +5,12 @@ describe('Schedule API', () => {
   let t: TestApp;
   const testYear = new Date().getFullYear() + 1;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   describe('POST /api/schedules/generate', () => {
     it('2.1 generates schedule for April', async () => {
@@ -27,8 +31,14 @@ describe('Schedule API', () => {
     });
 
     it('2.2 regeneration is idempotent', async () => {
-      const res1 = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
-      const res2 = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const res1 = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      const res2 = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       expect(res2.body.length).toBe(res1.body.length);
     });
 
@@ -47,20 +57,30 @@ describe('Schedule API', () => {
         .expect(200);
 
       expect(res.body.schedules.length).toBeGreaterThanOrEqual(52);
-      expect(res.body.schedules.every((s: { date: string }) => new Date(s.date).getDay() === 0)).toBe(true);
+      expect(
+        res.body.schedules.every((s: { date: string }) => new Date(s.date).getDay() === 0),
+      ).toBe(true);
       expect(res.body.createdCount).toBeGreaterThanOrEqual(52);
       expect(res.body.existingCount).toBe(0);
 
       const april = await t.request.get(`/api/schedules?year=${fiscalYear}&month=4`).expect(200);
-      const march = await t.request.get(`/api/schedules?year=${fiscalYear + 1}&month=3`).expect(200);
+      const march = await t.request
+        .get(`/api/schedules?year=${fiscalYear + 1}&month=3`)
+        .expect(200);
       expect(april.body.length).toBeGreaterThanOrEqual(4);
       expect(march.body.length).toBeGreaterThanOrEqual(4);
     });
 
     it('is idempotent for the same fiscal year', async () => {
       const fiscalYear = testYear;
-      const res1 = await t.request.post('/api/schedules/generate-fiscal-year').send({ fiscalYear }).expect(200);
-      const res2 = await t.request.post('/api/schedules/generate-fiscal-year').send({ fiscalYear }).expect(200);
+      const res1 = await t.request
+        .post('/api/schedules/generate-fiscal-year')
+        .send({ fiscalYear })
+        .expect(200);
+      const res2 = await t.request
+        .post('/api/schedules/generate-fiscal-year')
+        .send({ fiscalYear })
+        .expect(200);
       expect(res2.body.schedules).toHaveLength(res1.body.schedules.length);
       expect(res2.body.createdCount).toBe(0);
       expect(res2.body.existingCount).toBe(res1.body.schedules.length);
@@ -73,7 +93,10 @@ describe('Schedule API', () => {
 
   describe('GET /api/schedules', () => {
     it('2.4 returns schedules after generation', async () => {
-      await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const res = await t.request.get(`/api/schedules?year=${testYear}&month=4`).expect(200);
       expect(res.body.length).toBeGreaterThanOrEqual(4);
     });
@@ -86,8 +109,13 @@ describe('Schedule API', () => {
 
   describe('GET /api/schedules/fiscal-year', () => {
     it('returns all schedules for the fiscal year', async () => {
-      await t.request.post('/api/schedules/generate-fiscal-year').send({ fiscalYear: testYear }).expect(200);
-      const res = await t.request.get(`/api/schedules/fiscal-year?fiscalYear=${testYear}`).expect(200);
+      await t.request
+        .post('/api/schedules/generate-fiscal-year')
+        .send({ fiscalYear: testYear })
+        .expect(200);
+      const res = await t.request
+        .get(`/api/schedules/fiscal-year?fiscalYear=${testYear}`)
+        .expect(200);
       expect(res.body.length).toBeGreaterThanOrEqual(52);
       expect(res.body.every((s: { year: number }) => s.year === testYear)).toBe(true);
     });
@@ -99,7 +127,10 @@ describe('Schedule API', () => {
 
   describe('POST /api/schedules/:id/toggle-exclusion', () => {
     it('2.6 toggles exclusion on', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request.post(`/api/schedules/${id}/toggle-exclusion`).expect(200);
@@ -107,7 +138,10 @@ describe('Schedule API', () => {
     });
 
     it('2.7 toggles exclusion off', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request.post(`/api/schedules/${id}/toggle-exclusion`).expect(200);
@@ -122,7 +156,10 @@ describe('Schedule API', () => {
 
   describe('POST /api/schedules/:id/toggle-event', () => {
     it('2.9 toggles event on', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request.post(`/api/schedules/${id}/toggle-event`).expect(200);
@@ -130,7 +167,10 @@ describe('Schedule API', () => {
     });
 
     it('2.10 toggles event off', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request.post(`/api/schedules/${id}/toggle-event`).expect(200);
@@ -145,7 +185,10 @@ describe('Schedule API', () => {
 
   describe('POST /api/schedules/:id/toggle-ebt', () => {
     it('toggles EBT on', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request.post(`/api/schedules/${id}/toggle-ebt`).expect(200);
@@ -153,7 +196,10 @@ describe('Schedule API', () => {
     });
 
     it('toggles EBT off', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request.post(`/api/schedules/${id}/toggle-ebt`).expect(200);
@@ -168,7 +214,10 @@ describe('Schedule API', () => {
 
   describe('POST /api/schedules/:id/toggle-split-class', () => {
     it('2.12 toggles split-class on', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request.post(`/api/schedules/${id}/toggle-split-class`).expect(200);
@@ -176,7 +225,10 @@ describe('Schedule API', () => {
     });
 
     it('2.13 toggles split-class off', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request.post(`/api/schedules/${id}/toggle-split-class`).expect(200);
@@ -185,7 +237,10 @@ describe('Schedule API', () => {
     });
 
     it('2.14 isSplitClass appears in GET response', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
       await t.request.post(`/api/schedules/${id}/toggle-split-class`).expect(200);
 
@@ -201,7 +256,10 @@ describe('Schedule API', () => {
 
   describe('PUT /api/schedules/:id/event-name', () => {
     it('saves both eventNameJa and eventNameEn', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request
@@ -213,7 +271,10 @@ describe('Schedule API', () => {
     });
 
     it('saves only one language, other is null', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request
@@ -225,7 +286,10 @@ describe('Schedule API', () => {
     });
 
     it('converts empty string to null', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       const res = await t.request
@@ -237,7 +301,10 @@ describe('Schedule API', () => {
     });
 
     it('eventName appears in GET response', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
       await t.request
         .put(`/api/schedules/${id}/event-name`)
@@ -258,7 +325,10 @@ describe('Schedule API', () => {
     });
 
     it('returns 400 when eventNameJa exceeds 100 characters', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request
@@ -268,7 +338,10 @@ describe('Schedule API', () => {
     });
 
     it('returns 400 when eventNameEn exceeds 100 characters', async () => {
-      const schedules = await t.request.post('/api/schedules/generate').send({ year: testYear, month: 4 }).expect(200);
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const id = schedules.body[0].id;
 
       await t.request

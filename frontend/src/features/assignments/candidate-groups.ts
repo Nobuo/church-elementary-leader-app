@@ -5,9 +5,7 @@ export interface CandidateGroup {
   candidates: AssignmentCandidateDto[];
 }
 
-export function groupAssignmentCandidates(
-  candidates: AssignmentCandidateDto[],
-): CandidateGroup[] {
+export function groupAssignmentCandidates(candidates: AssignmentCandidateDto[]): CandidateGroup[] {
   const regular = candidates.filter((c) => !c.hiddenByDefault && !c.excludeFromAutoAssign);
   const manualOnly = candidates.filter((c) => !c.hiddenByDefault && c.excludeFromAutoAssign);
   const nonRecommended = candidates.filter((c) => c.hiddenByDefault);

@@ -201,9 +201,7 @@ describe('Assignment', () => {
       const m2 = asMemberId('member-2');
 
       const assignment = Assignment.create(scheduleId, 1, [m1, m2]);
-      expect(() => assignment.addMember(asMemberId('member-3'), 2)).toThrow(
-        'Assignment is full',
-      );
+      expect(() => assignment.addMember(asMemberId('member-3'), 2)).toThrow('Assignment is full');
     });
 
     it('throws when adding a duplicate member', () => {

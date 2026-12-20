@@ -26,15 +26,13 @@ describe('Version History & Restore API (REST + MCP)', () => {
 
   it('captures snapshots before REST mutations and restores previous state with auto-backup', async () => {
     // 1. メンバーを登録（変更前は 0 名）
-    const createRes = await request(app)
-      .post('/api/members')
-      .send({
-        name: '山田太郎',
-        gender: 'MALE',
-        language: 'BOTH',
-        gradeGroup: 'UPPER',
-        memberType: 'PARENT_SINGLE',
-      });
+    const createRes = await request(app).post('/api/members').send({
+      name: '山田太郎',
+      gender: 'MALE',
+      language: 'BOTH',
+      gradeGroup: 'UPPER',
+      memberType: 'PARENT_SINGLE',
+    });
     expect(createRes.status).toBe(201);
     const memberId = createRes.body.id;
 

@@ -154,7 +154,9 @@ export class HistoryService {
       id: row.id,
       createdAt: row.created_at,
       action: row.action,
-      source: (row.source === 'mcp' || row.source === 'system' ? row.source : 'web') as HistorySource,
+      source: (row.source === 'mcp' || row.source === 'system'
+        ? row.source
+        : 'web') as HistorySource,
       summary: {
         members: row.member_count,
         schedules: row.schedule_count,

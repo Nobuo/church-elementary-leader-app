@@ -60,7 +60,7 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
 
   const activeList = view === 'year' ? yearSchedules : monthSchedules;
   const editingSchedule = editingScheduleId
-    ? activeList.find((s) => s.id === editingScheduleId) ?? null
+    ? (activeList.find((s) => s.id === editingScheduleId) ?? null)
     : null;
 
   const handleGenerateMonth = async () => {
@@ -86,7 +86,10 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
         'success',
       );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed to generate fiscal year schedule', 'error');
+      toast(
+        err instanceof Error ? err.message : 'Failed to generate fiscal year schedule',
+        'error',
+      );
     } finally {
       setGeneratingYear(false);
     }
@@ -168,7 +171,12 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
             </button>
           </div>
 
-          <Button id="btn-generate-schedule" variant="primary" size="sm" onClick={handleGenerateMonth}>
+          <Button
+            id="btn-generate-schedule"
+            variant="primary"
+            size="sm"
+            onClick={handleGenerateMonth}
+          >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span>{t('generateSchedule')}</span>
           </Button>
@@ -212,11 +220,7 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
                     <div className="text-base font-bold text-slate-900">
                       {formatSundayLabel(s.date, lang)}
                     </div>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={() => setEditingScheduleId(s.id)}
-                    >
+                    <Button variant="outline" size="xs" onClick={() => setEditingScheduleId(s.id)}>
                       <SlidersHorizontal className="h-3 w-3" />
                       <span>{t('scheduleDetails')}</span>
                     </Button>
@@ -337,7 +341,9 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
                               {!s.isExcluded && s.isEvent && (
                                 <Badge variant="blue">{getEventDisplayName(s)}</Badge>
                               )}
-                              {!s.isExcluded && s.isEbt && <Badge variant="purple">{t('ebt')}</Badge>}
+                              {!s.isExcluded && s.isEbt && (
+                                <Badge variant="purple">{t('ebt')}</Badge>
+                              )}
                               {!s.isExcluded && s.isSplitClass && (
                                 <Badge variant="amber">{t('splitClass')}</Badge>
                               )}

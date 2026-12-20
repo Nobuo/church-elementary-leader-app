@@ -165,25 +165,34 @@ export const api = {
     return requestJson<AssignmentCandidateDto[]>(`/api/assignments/candidates?${qs.toString()}`);
   },
   adjustAssignment(assignmentId: string, oldMemberId: string, newMemberId: string) {
-    return requestJson<AssignmentActionResult>(`/api/assignments/${encodeURIComponent(assignmentId)}/adjust`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ oldMemberId, newMemberId }),
-    });
+    return requestJson<AssignmentActionResult>(
+      `/api/assignments/${encodeURIComponent(assignmentId)}/adjust`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldMemberId, newMemberId }),
+      },
+    );
   },
   unassignMember(assignmentId: string, memberId: string) {
-    return requestJson<AssignmentActionResult>(`/api/assignments/${encodeURIComponent(assignmentId)}/unassign`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ memberId }),
-    });
+    return requestJson<AssignmentActionResult>(
+      `/api/assignments/${encodeURIComponent(assignmentId)}/unassign`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId }),
+      },
+    );
   },
   assignToVacantSlot(assignmentId: string, memberId: string) {
-    return requestJson<AssignmentActionResult>(`/api/assignments/${encodeURIComponent(assignmentId)}/assign`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ memberId }),
-    });
+    return requestJson<AssignmentActionResult>(
+      `/api/assignments/${encodeURIComponent(assignmentId)}/assign`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId }),
+      },
+    );
   },
   createAssignmentGroup(scheduleId: string, groupNumber: number, memberId: string) {
     return requestJson<AssignmentActionResult>('/api/assignments/group', {
@@ -193,9 +202,12 @@ export const api = {
     });
   },
   clearDayAssignments(date: string) {
-    return requestJson<{ success: boolean }>(`/api/assignments/by-date?date=${encodeURIComponent(date)}`, {
-      method: 'DELETE',
-    });
+    return requestJson<{ success: boolean }>(
+      `/api/assignments/by-date?date=${encodeURIComponent(date)}`,
+      {
+        method: 'DELETE',
+      },
+    );
   },
   clearMonthAssignments(year: number, month: number) {
     return requestJson<{ success: boolean }>(`/api/assignments?year=${year}&month=${month}`, {
@@ -203,7 +215,9 @@ export const api = {
     });
   },
   exportLineText(year: number, month: number, lang: string) {
-    return requestJson<{ text: string }>(`/api/assignments/export/line?year=${year}&month=${month}&lang=${lang}`);
+    return requestJson<{ text: string }>(
+      `/api/assignments/export/line?year=${year}&month=${month}&lang=${lang}`,
+    );
   },
 
   // History

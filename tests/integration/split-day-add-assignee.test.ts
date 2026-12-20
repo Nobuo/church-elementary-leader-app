@@ -11,8 +11,12 @@ describe('分級に切り替えた日に担当を追加する', () => {
   const testYear = new Date().getFullYear() + 1;
   const month = 4;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   /** 合同日として割り当てまで済ませ、先頭の1日だけ分級に切り替える */
   async function combinedDayThenSplit() {
@@ -26,10 +30,7 @@ describe('分級に切り替えた日に担当を追加する', () => {
   }
 
   /** その日にまだ割り当てられていないメンバーを1人返す */
-  async function unassignedMemberOn(
-    date: string,
-    members: Array<{ id: string }>,
-  ) {
+  async function unassignedMemberOn(date: string, members: Array<{ id: string }>) {
     const groups = await groupsOn(date);
     const assigned = new Set(groups.flatMap((g) => g.members.map((m) => m.id)));
     const found = members.find((m) => !assigned.has(m.id));
@@ -47,9 +48,7 @@ describe('分級に切り替えた日に担当を追加する', () => {
   }
 
   async function groupsOn(date: string): Promise<GroupDto[]> {
-    const res = await t.request
-      .get(`/api/assignments?year=${testYear}&month=${month}`)
-      .expect(200);
+    const res = await t.request.get(`/api/assignments?year=${testYear}&month=${month}`).expect(200);
     return (res.body as GroupDto[])
       .filter((a) => a.date === date)
       .sort((a, b) => a.groupNumber - b.groupNumber);

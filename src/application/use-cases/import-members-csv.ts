@@ -4,7 +4,12 @@ import { Gender } from '@domain/value-objects/gender';
 import { Language } from '@domain/value-objects/language';
 import { GradeGroup } from '@domain/value-objects/grade-group';
 import { MemberType } from '@domain/value-objects/member-type';
-import { isValidGender, isValidLanguage, isValidGradeGroup, isValidMemberType } from '@shared/validators';
+import {
+  isValidGender,
+  isValidLanguage,
+  isValidGradeGroup,
+  isValidMemberType,
+} from '@shared/validators';
 
 export interface ImportResult {
   created: number;
@@ -96,7 +101,10 @@ function parseRow(fields: string[], rowNum: number): ParsedRow | { error: string
   const datesStr = fields[7 + offset].trim();
   let availableDates: string[] | null = null;
   if (datesStr) {
-    const dates = datesStr.split(';').map((d) => d.trim()).filter(Boolean);
+    const dates = datesStr
+      .split(';')
+      .map((d) => d.trim())
+      .filter(Boolean);
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     for (const d of dates) {
       if (!datePattern.test(d) || isNaN(new Date(d).getTime())) {
@@ -109,19 +117,32 @@ function parseRow(fields: string[], rowNum: number): ParsedRow | { error: string
   const excludeFromAutoAssign =
     fields.length >= 11 ? fields[10].trim().toUpperCase() === 'TRUE' : undefined;
 
-  return { name, notes, gender, language, gradeGroup, memberType, sameGenderOnly, spouseName, availableDates, isActive, excludeFromAutoAssign };
+  return {
+    name,
+    notes,
+    gender,
+    language,
+    gradeGroup,
+    memberType,
+    sameGenderOnly,
+    spouseName,
+    availableDates,
+    isActive,
+    excludeFromAutoAssign,
+  };
 }
 
-export function importMembersCsv(
-  csvContent: string,
-  memberRepo: MemberRepository,
-): ImportResult {
+export function importMembersCsv(csvContent: string, memberRepo: MemberRepository): ImportResult {
   // BOM があれば削除する
   const content = csvContent.replace(/^\uFEFF/, '');
   const lines = content.split(/\r?\n/).filter((l) => l.trim());
 
   if (lines.length < 2) {
-    return { created: 0, updated: 0, errors: [{ row: 0, message: 'CSV is empty or has no data rows' }] };
+    return {
+      created: 0,
+      updated: 0,
+      errors: [{ row: 0, message: 'CSV is empty or has no data rows' }],
+    };
   }
 
   // ヘッダー行をスキップする
@@ -209,7 +230,11 @@ export function importMembersCsv(
     }
 
     if (parsed.spouseName) {
-      spouseLinks.push({ name: parsed.name, spouseName: parsed.spouseName, memberType: parsed.memberType });
+      spouseLinks.push({
+        name: parsed.name,
+        spouseName: parsed.spouseName,
+        memberType: parsed.memberType,
+      });
     }
   }
 

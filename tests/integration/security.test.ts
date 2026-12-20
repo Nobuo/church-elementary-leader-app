@@ -4,8 +4,12 @@ import { createTestApp, type TestApp } from './helpers/setup';
 describe('Security', () => {
   let t: TestApp;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   describe('Security headers (helmet)', () => {
     it('sets X-Content-Type-Options', async () => {
@@ -23,8 +27,12 @@ describe('Security', () => {
   describe('Input validation - enum values', () => {
     it('rejects invalid gender', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'Test', gender: 'ATTACK', language: 'JAPANESE',
-        gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'Test',
+        gender: 'ATTACK',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/Invalid gender/);
@@ -32,8 +40,12 @@ describe('Security', () => {
 
     it('rejects invalid language', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'Test', gender: 'MALE', language: 'FRENCH',
-        gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'Test',
+        gender: 'MALE',
+        language: 'FRENCH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/Invalid language/);
@@ -41,8 +53,12 @@ describe('Security', () => {
 
     it('rejects invalid gradeGroup', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'Test', gender: 'MALE', language: 'JAPANESE',
-        gradeGroup: 'MIDDLE', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'Test',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'MIDDLE',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/Invalid gradeGroup/);
@@ -50,8 +66,12 @@ describe('Security', () => {
 
     it('rejects invalid memberType', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'Test', gender: 'MALE', language: 'JAPANESE',
-        gradeGroup: 'LOWER', memberType: 'ADMIN', sameGenderOnly: false,
+        name: 'Test',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'ADMIN',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/Invalid memberType/);
@@ -59,8 +79,12 @@ describe('Security', () => {
 
     it('accepts valid enum values', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'Valid', gender: 'MALE', language: 'JAPANESE',
-        gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'Valid',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(201);
     });
@@ -89,8 +113,12 @@ describe('Security', () => {
   describe('Input validation - name length', () => {
     it('rejects name longer than 200 characters', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'A'.repeat(201), gender: 'MALE', language: 'JAPANESE',
-        gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'A'.repeat(201),
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/200/);
@@ -98,8 +126,12 @@ describe('Security', () => {
 
     it('accepts name with exactly 200 characters', async () => {
       const res = await t.request.post('/api/members').send({
-        name: 'A'.repeat(200), gender: 'MALE', language: 'JAPANESE',
-        gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+        name: 'A'.repeat(200),
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
       });
       expect(res.status).toBe(201);
     });

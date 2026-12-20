@@ -153,7 +153,9 @@ export function ScheduleDetailDialog({
                   <select
                     id="detail-split-type"
                     value={schedule.splitType ?? 'standard'}
-                    onChange={(e) => void onChangeSplitType(schedule.id, e.target.value as SplitType)}
+                    onChange={(e) =>
+                      void onChangeSplitType(schedule.id, e.target.value as SplitType)
+                    }
                     className={fieldClass}
                   >
                     <option value="standard">{t('splitTypeStandard')}</option>

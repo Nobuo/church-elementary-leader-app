@@ -6,7 +6,10 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 function describeApiAction(req: Request): string {
   const method = req.method.toUpperCase();
   const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
-  const body = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as Record<string, unknown>;
+  const body = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as Record<
+    string,
+    unknown
+  >;
   const ym =
     body.year && body.month
       ? ` (${body.year}/${String(body.month).padStart(2, '0')})`
@@ -15,9 +18,12 @@ function describeApiAction(req: Request): string {
         : '';
 
   if (fullPath === '/api/members' && method === 'POST') return 'register_member';
-  if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/deactivate')) return 'deactivate_member';
-  if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/reactivate')) return 'reactivate_member';
-  if (fullPath.startsWith('/api/members/') && (method === 'PUT' || method === 'PATCH')) return 'update_member';
+  if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/deactivate'))
+    return 'deactivate_member';
+  if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/reactivate'))
+    return 'reactivate_member';
+  if (fullPath.startsWith('/api/members/') && (method === 'PUT' || method === 'PATCH'))
+    return 'update_member';
 
   if (fullPath === '/api/schedules/generate') return `generate_monthly_schedule${ym}`;
   if (fullPath.includes('/toggle-exclusion')) return 'toggle_schedule_exclusion';
@@ -36,8 +42,10 @@ function describeApiAction(req: Request): string {
     const date = fullPath.split('/').pop() ?? '';
     return `delete_assignments_by_date (${date})`;
   }
-  if (fullPath === '/api/assignments' && method === 'DELETE') return `delete_monthly_assignments${ym}`;
-  if (fullPath.startsWith('/api/assignments/') && (method === 'PUT' || method === 'PATCH')) return 'adjust_assignment';
+  if (fullPath === '/api/assignments' && method === 'DELETE')
+    return `delete_monthly_assignments${ym}`;
+  if (fullPath.startsWith('/api/assignments/') && (method === 'PUT' || method === 'PATCH'))
+    return 'adjust_assignment';
 
   return `${method} ${fullPath}`;
 }

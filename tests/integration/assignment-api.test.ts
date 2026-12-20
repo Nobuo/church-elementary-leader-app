@@ -5,8 +5,12 @@ describe('Assignment API', () => {
   let t: TestApp;
   const testYear = new Date().getFullYear() + 1;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   async function setupMembersAndSchedule(options: { splitClass?: boolean } = { splitClass: true }) {
     const members = await seedStandardMembers(t.request);
@@ -22,7 +26,7 @@ describe('Assignment API', () => {
   describe('POST /api/assignments/generate', () => {
     it('3.1 generates assignments successfully', async () => {
       const { schedules } = await setupMembersAndSchedule();
-      const activeDates = schedules.filter(s => !s.isExcluded).length;
+      const activeDates = schedules.filter((s) => !s.isExcluded).length;
 
       const res = await t.request
         .post('/api/assignments/generate')
@@ -44,10 +48,17 @@ describe('Assignment API', () => {
     it('3.3 returns 400 when not enough members', async () => {
       // 2名だけ登録する（最小人数は3名）
       for (let i = 0; i < 2; i++) {
-        await t.request.post('/api/members').send({
-          name: `Member${i}`, gender: 'MALE', language: 'BOTH',
-          gradeGroup: i < 1 ? 'UPPER' : 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
-        }).expect(201);
+        await t.request
+          .post('/api/members')
+          .send({
+            name: `Member${i}`,
+            gender: 'MALE',
+            language: 'BOTH',
+            gradeGroup: i < 1 ? 'UPPER' : 'LOWER',
+            memberType: 'PARENT_SINGLE',
+            sameGenderOnly: false,
+          })
+          .expect(201);
       }
       await seedSchedule(t.request, testYear, 4);
 
@@ -74,11 +85,17 @@ describe('Assignment API', () => {
     it('3.5 incremental generation skips already-assigned weeks', async () => {
       await setupMembersAndSchedule();
 
-      const res1 = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const res1 = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       expect(res1.body.assignments.length).toBeGreaterThan(0);
 
       // 2回目の呼び出し: すべての週が割り当て済みなので、メッセージ付きで空を返す
-      const res2 = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const res2 = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       expect(res2.body.assignments.length).toBe(0);
       expect(res2.body.message).toBe('allWeeksAssigned');
     });
@@ -87,7 +104,10 @@ describe('Assignment API', () => {
   describe('GET /api/assignments', () => {
     it('3.6 returns assignments with required fields', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
 
@@ -100,7 +120,10 @@ describe('Assignment API', () => {
 
     it('3.7 each assignment has 2 members', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
       for (const a of res.body) {
@@ -112,39 +135,128 @@ describe('Assignment API', () => {
   describe('PUT /api/assignments/:id/adjust', () => {
     it('3.8 successfully replaces a member', async () => {
       const { members } = await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const assignment = gen.body.assignments[0];
       const oldMemberId = assignment.members[0].id;
       // この割り当てに含まれていないメンバーを探す
       const assignedIds = new Set(assignment.members.map((m: { id: string }) => m.id));
-      const newMember = members.find(m => !assignedIds.has(m.id))!;
+      const newMember = members.find((m) => !assignedIds.has(m.id))!;
 
       const res = await t.request
         .put(`/api/assignments/${assignment.id}/adjust`)
         .send({ oldMemberId, newMemberId: newMember.id })
         .expect(200);
 
-      expect(res.body.assignment.members.some((m: { id: string }) => m.id === newMember.id)).toBe(true);
-      expect(res.body.assignment.members.some((m: { id: string }) => m.id === oldMemberId)).toBe(false);
+      expect(res.body.assignment.members.some((m: { id: string }) => m.id === newMember.id)).toBe(
+        true,
+      );
+      expect(res.body.assignment.members.some((m: { id: string }) => m.id === oldMemberId)).toBe(
+        false,
+      );
     });
 
     it('3.9 detects language balance violation', async () => {
       // メンバーを作成する: 日本語のみ + 英語のみのペアを作り、その後英語を日本語に置き換える
-      await t.request.post('/api/members').send({ name: 'JP1', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false }).expect(201);
-      const en1 = await t.request.post('/api/members').send({ name: 'EN1', gender: 'FEMALE', language: 'ENGLISH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false }).expect(201);
-      const jp2 = await t.request.post('/api/members').send({ name: 'JP2', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false }).expect(201);
+      await t.request
+        .post('/api/members')
+        .send({
+          name: 'JP1',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
+        .expect(201);
+      const en1 = await t.request
+        .post('/api/members')
+        .send({
+          name: 'EN1',
+          gender: 'FEMALE',
+          language: 'ENGLISH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
+        .expect(201);
+      const jp2 = await t.request
+        .post('/api/members')
+        .send({
+          name: 'JP2',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
+        .expect(201);
       // 生成に十分な人数が必要
-      await t.request.post('/api/members').send({ name: 'Both1', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both3', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both4', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both5', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both6', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
-      await t.request.post('/api/members').send({ name: 'Both7', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false });
+      await t.request.post('/api/members').send({
+        name: 'Both1',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both2',
+        gender: 'FEMALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both3',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both4',
+        gender: 'FEMALE',
+        language: 'BOTH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both5',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both6',
+        gender: 'FEMALE',
+        language: 'BOTH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
+      await t.request.post('/api/members').send({
+        name: 'Both7',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      });
 
       await seedSchedule(t.request, testYear, 4);
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       // EN1 を含む割り当てを探し、JP2 に置き換える
       const a = gen.body.assignments.find((a: { members: Array<{ id: string }> }) =>
@@ -175,7 +287,10 @@ describe('Assignment API', () => {
 
     it('3.12 returns 400 for non-existent member ID', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       await t.request
@@ -188,7 +303,10 @@ describe('Assignment API', () => {
   describe('DELETE /api/assignments', () => {
     it('3.13 deletes all assignments for a month', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       await t.request.delete(`/api/assignments?year=${testYear}&month=4`).expect(200);
 
@@ -200,7 +318,10 @@ describe('Assignment API', () => {
   describe('DELETE /api/assignments/by-date', () => {
     it('3.14 clears assignments for a future date', async () => {
       const { schedules } = await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const futureDate = schedules[schedules.length - 1].date; // 最後の日曜日。おそらく未来日
       await t.request.delete(`/api/assignments/by-date?date=${futureDate}`).expect(200);
@@ -218,7 +339,10 @@ describe('Assignment API', () => {
   describe('GET /api/assignments/candidates', () => {
     it('3.16 returns candidates with required fields', async () => {
       const { schedules } = await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request
         .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=`)
@@ -236,7 +360,10 @@ describe('Assignment API', () => {
 
     it('3.17 excludeIds filters out specified members', async () => {
       const { members, schedules } = await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const excludeId = members[0].id;
       const res = await t.request
@@ -248,7 +375,10 @@ describe('Assignment API', () => {
 
     it('3.20 recommended candidates are sorted first', async () => {
       const { schedules } = await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request
         .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=`)
@@ -291,7 +421,9 @@ describe('Assignment API', () => {
       expect(normal.body.some((c: { id: string }) => c.id === unavailable.id)).toBe(false);
 
       const expanded = await t.request
-        .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=&role=UPPER&includeNonRecommended=true`)
+        .get(
+          `/api/assignments/candidates?date=${schedules[0].date}&excludeIds=&role=UPPER&includeNonRecommended=true`,
+        )
         .expect(200);
       const candidate = expanded.body.find((c: { id: string }) => c.id === unavailable.id);
       expect(candidate).toBeDefined();
@@ -304,7 +436,10 @@ describe('Assignment API', () => {
   describe('Grade group: DTO and candidates filtering', () => {
     it('T10 group 1 = UPPER members, group 2 = LOWER members', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
 
@@ -321,7 +456,10 @@ describe('Assignment API', () => {
 
     it('T11 normal day: candidates with role=UPPER returns only UPPER members', async () => {
       const { schedules } = await setupMembersAndSchedule({ splitClass: false });
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request
         .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=&role=UPPER`)
@@ -336,7 +474,10 @@ describe('Assignment API', () => {
 
     it('T13 normal day: candidates with role=LOWER returns only LOWER members', async () => {
       const { schedules } = await setupMembersAndSchedule({ splitClass: false });
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request
         .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=&role=LOWER`)
@@ -352,16 +493,86 @@ describe('Assignment API', () => {
     it('T12 split-class day: candidates with role=LOWER includes BOTH from UPPER with isCrossover', async () => {
       // UPPER にだけ BOTH メンバーを作成する
       const memberInputs = [
-        { name: 'U1', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U3', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U4', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U5', gender: 'MALE', language: 'ENGLISH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L1', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L2', gender: 'FEMALE', language: 'ENGLISH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L3', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L4', gender: 'FEMALE', language: 'ENGLISH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L5', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
+        {
+          name: 'U1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U2',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U3',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U4',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U5',
+          gender: 'MALE',
+          language: 'ENGLISH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L1',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L2',
+          gender: 'FEMALE',
+          language: 'ENGLISH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L3',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L4',
+          gender: 'FEMALE',
+          language: 'ENGLISH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L5',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
       ];
       for (const input of memberInputs) {
         await t.request.post('/api/members').send(input).expect(201);
@@ -370,16 +581,22 @@ describe('Assignment API', () => {
 
       // 最初の日付を分級日にする
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-split-class`).expect(200);
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request
         .get(`/api/assignments/candidates?date=${schedules[0].date}&excludeIds=&role=LOWER`)
         .expect(200);
 
       // LOWER メンバーと UPPER の BOTH メンバーが含まれるはず
-      const lowerCandidates = res.body.filter((c: { gradeGroup: string }) => c.gradeGroup === 'LOWER');
+      const lowerCandidates = res.body.filter(
+        (c: { gradeGroup: string }) => c.gradeGroup === 'LOWER',
+      );
       const upperBothCandidates = res.body.filter(
-        (c: { gradeGroup: string; isCrossover: boolean }) => c.gradeGroup === 'UPPER' && c.isCrossover,
+        (c: { gradeGroup: string; isCrossover: boolean }) =>
+          c.gradeGroup === 'UPPER' && c.isCrossover,
       );
 
       expect(lowerCandidates.length).toBeGreaterThan(0);
@@ -395,7 +612,10 @@ describe('Assignment API', () => {
   describe('GET /api/assignments/counts', () => {
     it('3.21 returns counts with summary', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
 
@@ -408,11 +628,17 @@ describe('Assignment API', () => {
 
     it('3.22 total count equals assignments * 2', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
 
-      const totalCount = res.body.members.reduce((sum: number, m: { count: number }) => sum + m.count, 0);
+      const totalCount = res.body.members.reduce(
+        (sum: number, m: { count: number }) => sum + m.count,
+        0,
+      );
       expect(totalCount).toBe(gen.body.assignments.length * 2);
     });
   });
@@ -421,16 +647,86 @@ describe('Assignment API', () => {
     it('5.1 HELPER excluded from event day assignments', async () => {
       // HELPER を含むメンバーを作成する
       const memberInputs = [
-        { name: 'U1', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U3', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U4', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U5', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L1', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L3', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L4', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'Helper1', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'HELPER', sameGenderOnly: false },
+        {
+          name: 'U1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U2',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U3',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U4',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U5',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L2',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L3',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L4',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'Helper1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        },
       ];
       const members = [];
       for (const input of memberInputs) {
@@ -442,9 +738,12 @@ describe('Assignment API', () => {
       // 最初のスケジュールをイベント日に設定する
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-event`).expect(200);
 
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
-      const helperId = members.find(m => m.name === 'Helper1')!.id;
+      const helperId = members.find((m) => m.name === 'Helper1')!.id;
       const eventDateAssignments = gen.body.assignments.filter(
         (a: { date: string }) => a.date === schedules[0].date,
       );
@@ -456,16 +755,86 @@ describe('Assignment API', () => {
     it('5.2 rejects HELPER replacement on event day', async () => {
       const members = [];
       for (const input of [
-        { name: 'U1', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U3', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U4', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'U5', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L1', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L2', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L3', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'L4', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-        { name: 'Helper1', gender: 'MALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'HELPER', sameGenderOnly: false },
+        {
+          name: 'U1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U2',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U3',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U4',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'U5',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L2',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L3',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'L4',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        },
+        {
+          name: 'Helper1',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        },
       ]) {
         const res = await t.request.post('/api/members').send(input).expect(201);
         members.push(res.body);
@@ -473,14 +842,17 @@ describe('Assignment API', () => {
 
       const schedules = await seedSchedule(t.request, testYear, 4);
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-event`).expect(200);
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const eventAssignment = gen.body.assignments.find(
         (a: { date: string }) => a.date === schedules[0].date,
       );
       if (!eventAssignment) return;
 
-      const helperId = members.find(m => m.name === 'Helper1')!.id;
+      const helperId = members.find((m) => m.name === 'Helper1')!.id;
       const res = await t.request
         .put(`/api/assignments/${eventAssignment.id}/adjust`)
         .send({ oldMemberId: eventAssignment.members[0].id, newMemberId: helperId })
@@ -494,10 +866,20 @@ describe('Assignment API', () => {
     async function setupSplitClassScenario(memberLanguages: { upper: string[]; lower: string[] }) {
       const memberInputs = [
         ...memberLanguages.upper.map((lang, i) => ({
-          name: `U${i + 1}`, gender: i % 2 === 0 ? 'MALE' : 'FEMALE', language: lang, gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+          name: `U${i + 1}`,
+          gender: i % 2 === 0 ? 'MALE' : 'FEMALE',
+          language: lang,
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
         })),
         ...memberLanguages.lower.map((lang, i) => ({
-          name: `L${i + 1}`, gender: i % 2 === 0 ? 'MALE' : 'FEMALE', language: lang, gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false,
+          name: `L${i + 1}`,
+          gender: i % 2 === 0 ? 'MALE' : 'FEMALE',
+          language: lang,
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
         })),
       ];
       const members = [];
@@ -518,7 +900,10 @@ describe('Assignment API', () => {
       // 最初の日付を分級日にする
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-split-class`).expect(200);
 
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const classViolations = gen.body.violations.filter(
         (v: { type: string }) => v.type === 'CLASS_LANGUAGE_COVERAGE',
@@ -534,7 +919,10 @@ describe('Assignment API', () => {
 
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-split-class`).expect(200);
 
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const classViolations = gen.body.violations.filter(
         (v: { type: string }) => v.type === 'CLASS_LANGUAGE_COVERAGE',
@@ -549,7 +937,10 @@ describe('Assignment API', () => {
       });
       // 分級日の切り替えなし。すべて通常日
 
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const classViolations = gen.body.violations.filter(
         (v: { type: string }) => v.type === 'CLASS_LANGUAGE_COVERAGE',
@@ -564,7 +955,10 @@ describe('Assignment API', () => {
       });
 
       await t.request.post(`/api/schedules/${schedules[0].id}/toggle-split-class`).expect(200);
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       // 分級日の割り当てから BOTH メンバーを含むものを探す
       const splitDateAssignments = gen.body.assignments.filter(
@@ -573,14 +967,18 @@ describe('Assignment API', () => {
       if (splitDateAssignments.length < 2) return;
 
       // 割り当て内の BOTH メンバーを探す
-      const bothMember = members.find(m => m.language === 'BOTH');
-      const jpOnlyMember = members.find(m => m.language === 'JAPANESE' && !splitDateAssignments.some(
-        (a: { members: Array<{ id: string }> }) => a.members.some(am => am.id === m.id),
-      ));
+      const bothMember = members.find((m) => m.language === 'BOTH');
+      const jpOnlyMember = members.find(
+        (m) =>
+          m.language === 'JAPANESE' &&
+          !splitDateAssignments.some((a: { members: Array<{ id: string }> }) =>
+            a.members.some((am) => am.id === m.id),
+          ),
+      );
       if (!bothMember || !jpOnlyMember) return;
 
       const assignmentWithBoth = splitDateAssignments.find(
-        (a: { members: Array<{ id: string }> }) => a.members.some(m => m.id === bothMember.id),
+        (a: { members: Array<{ id: string }> }) => a.members.some((m) => m.id === bothMember.id),
       );
       if (!assignmentWithBoth) return;
 
@@ -597,7 +995,10 @@ describe('Assignment API', () => {
   describe('PUT /api/assignments/:id/unassign', () => {
     it('6.1 removes a member from a 2-member group, leaving 1', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       const res = await t.request
@@ -613,7 +1014,10 @@ describe('Assignment API', () => {
 
     it('6.2 removing last member deletes the assignment', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       // 1人目のメンバーを外す
@@ -634,7 +1038,10 @@ describe('Assignment API', () => {
 
     it('6.3 returns 400 for non-existent member', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       await t.request
@@ -652,13 +1059,19 @@ describe('Assignment API', () => {
 
     it('6.5 unassigned member count decreases', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
       const removedMemberId = assignment.members[0].id;
 
       // 変更前の回数を取得する
-      const countsBefore = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
-      const beforeCount = countsBefore.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;
+      const countsBefore = await t.request
+        .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+        .expect(200);
+      const beforeCount =
+        countsBefore.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;
 
       // 割り当てを外す
       await t.request
@@ -667,8 +1080,11 @@ describe('Assignment API', () => {
         .expect(200);
 
       // 変更後の回数を取得する
-      const countsAfter = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
-      const afterCount = countsAfter.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;
+      const countsAfter = await t.request
+        .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+        .expect(200);
+      const afterCount =
+        countsAfter.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;
 
       expect(afterCount).toBe(beforeCount - 1);
     });
@@ -677,7 +1093,10 @@ describe('Assignment API', () => {
   describe('PUT /api/assignments/:id/assign', () => {
     it('6.6 assigns a member to a vacant slot', async () => {
       const { members } = await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
       const removedMemberId = assignment.members[0].id;
 
@@ -696,7 +1115,7 @@ describe('Assignment API', () => {
         for (const m of a.members) allAssignedIds.add(m.id);
       }
       allAssignedIds.delete(removedMemberId); // すでに外している
-      const candidate = members.find(m => !allAssignedIds.has(m.id));
+      const candidate = members.find((m) => !allAssignedIds.has(m.id));
       if (!candidate) return; // 候補がなければスキップ
 
       const res = await t.request
@@ -705,13 +1124,18 @@ describe('Assignment API', () => {
         .expect(200);
 
       expect(res.body.assignment.members).toHaveLength(2);
-      expect(res.body.assignment.members.some((m: { id: string }) => m.id === candidate.id)).toBe(true);
+      expect(res.body.assignment.members.some((m: { id: string }) => m.id === candidate.id)).toBe(
+        true,
+      );
       expect(res.body.assignment.vacantSlots).toBe(0);
     });
 
     it('6.7 returns 400 when assignment is full', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       await t.request
@@ -731,7 +1155,10 @@ describe('Assignment API', () => {
   describe('vacantSlots in DTO', () => {
     it('6.9 generated assignments have vacantSlots: 0', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       for (const a of gen.body.assignments) {
         expect(a.vacantSlots).toBe(0);
@@ -740,7 +1167,10 @@ describe('Assignment API', () => {
 
     it('6.10 GET assignments include vacantSlots field', async () => {
       await setupMembersAndSchedule();
-      await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
 
       const res = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
       for (const a of res.body) {
@@ -753,7 +1183,10 @@ describe('Assignment API', () => {
   describe('LINE export with vacant slots', () => {
     it('6.11 LINE export shows TBD for vacant slots', async () => {
       await setupMembersAndSchedule();
-      const gen = await t.request.post('/api/assignments/generate').send({ year: testYear, month: 4 }).expect(200);
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
       const assignment = gen.body.assignments[0];
 
       // メンバー1人の割り当てを外す
@@ -802,7 +1235,9 @@ describe('Assignment API', () => {
       const first = gen.body.assignments[0];
       const excludeIds = first.members.map((m: { id: string }) => m.id).join(',');
       const candRes = await t.request
-        .get(`/api/assignments/candidates?date=${first.date}&excludeIds=${excludeIds}&partnerId=${first.members[1].id}`)
+        .get(
+          `/api/assignments/candidates?date=${first.date}&excludeIds=${excludeIds}&partnerId=${first.members[1].id}`,
+        )
         .expect(200);
 
       const manualIdx = candRes.body.findIndex((c: { id: string }) => c.id === manualId);
@@ -822,7 +1257,9 @@ describe('Assignment API', () => {
         .put(`/api/assignments/${first.id}/adjust`)
         .send({ oldMemberId: first.members[0].id, newMemberId: manualId })
         .expect(200);
-      expect(adjustRes.body.assignment.members.map((m: { id: string }) => m.id)).toContain(manualId);
+      expect(adjustRes.body.assignment.members.map((m: { id: string }) => m.id)).toContain(
+        manualId,
+      );
     });
   });
 });

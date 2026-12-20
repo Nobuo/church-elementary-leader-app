@@ -4,7 +4,12 @@ import { Member, CreateMemberInput } from '@domain/entities/member';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { MemberType } from '@domain/value-objects/member-type';
 import { MemberDto, toMemberDto } from '@application/dto/member-dto';
-import { isValidGender, isValidLanguage, isValidGradeGroup, isValidMemberType } from '@shared/validators';
+import {
+  isValidGender,
+  isValidLanguage,
+  isValidGradeGroup,
+  isValidMemberType,
+} from '@shared/validators';
 
 export interface RegisterMemberInput {
   name: string;

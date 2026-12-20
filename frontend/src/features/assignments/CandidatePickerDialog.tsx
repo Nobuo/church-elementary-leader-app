@@ -29,11 +29,7 @@ interface CandidatePickerDialogProps {
   onConfirm: (request: CandidatePickerRequest, selectedMemberId: string) => Promise<void>;
 }
 
-export function CandidatePickerDialog({
-  request,
-  onClose,
-  onConfirm,
-}: CandidatePickerDialogProps) {
+export function CandidatePickerDialog({ request, onClose, onConfirm }: CandidatePickerDialogProps) {
   const { lang, t } = useI18n();
 
   const [candidates, setCandidates] = useState<AssignmentCandidateDto[]>([]);

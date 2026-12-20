@@ -30,7 +30,15 @@ function makeMember(
 
 function makeSchedule(
   date: string,
-  opts: { isEvent?: boolean; isEbt?: boolean; isSplitClass?: boolean; splitType?: SplitType | null; eventNameJa?: string | null; eventNameEn?: string | null; leaderCount?: 3 | 4 } = {},
+  opts: {
+    isEvent?: boolean;
+    isEbt?: boolean;
+    isSplitClass?: boolean;
+    splitType?: SplitType | null;
+    eventNameJa?: string | null;
+    eventNameEn?: string | null;
+    leaderCount?: 3 | 4;
+  } = {},
 ): Schedule {
   return Schedule.reconstruct({
     id: createScheduleId(),
@@ -235,7 +243,11 @@ describe('formatLineMessage', () => {
     it('shows event and EBT tags together when both are set', () => {
       const m1 = makeMember('Alice');
       const m2 = makeMember('Bob');
-      const schedule = makeSchedule('2026-03-01', { isEvent: true, isEbt: true, eventNameJa: '特別礼拝' });
+      const schedule = makeSchedule('2026-03-01', {
+        isEvent: true,
+        isEbt: true,
+        eventNameJa: '特別礼拝',
+      });
       const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
 
       const members = new Map<MemberId, Member>();
@@ -265,7 +277,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'ja',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'ja',
       );
       expect(result).toContain('📚 1~3年と4~6年に分けてクラス');
       expect(result).toContain('1~3年: Charlie・Diana');
@@ -288,7 +305,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'en',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'en',
       );
       expect(result).toContain('📚 Split: Grades 1-3 & Grades 4-6');
       expect(result).toContain('Grades 1-3: Charlie & Diana');
@@ -311,7 +333,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'ja',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'ja',
       );
       const lowerIdx = result.indexOf('1~3年:');
       const upperIdx = result.indexOf('4~6年:');
@@ -325,7 +352,10 @@ describe('formatLineMessage', () => {
       const m2 = makeMember('Bob');
       const m3 = makeMember('Charlie', { gradeGroup: GradeGroup.LOWER });
       const m4 = makeMember('Diana', { gradeGroup: GradeGroup.LOWER });
-      const schedule = makeSchedule('2026-03-01', { isSplitClass: true, splitType: 'senior_discussion' });
+      const schedule = makeSchedule('2026-03-01', {
+        isSplitClass: true,
+        splitType: 'senior_discussion',
+      });
       const upperAssignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
       const lowerAssignment = Assignment.create(schedule.id, 2, [m3.id, m4.id]);
 
@@ -336,7 +366,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'ja',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'ja',
       );
       expect(result).toContain('📚 1~4年のクラスと、5~6年生が心の話を話すクラス');
       expect(result).toContain('1~4年: Charlie・Diana');
@@ -348,7 +383,10 @@ describe('formatLineMessage', () => {
       const m2 = makeMember('Bob');
       const m3 = makeMember('Charlie', { gradeGroup: GradeGroup.LOWER });
       const m4 = makeMember('Diana', { gradeGroup: GradeGroup.LOWER });
-      const schedule = makeSchedule('2026-03-01', { isSplitClass: true, splitType: 'senior_discussion' });
+      const schedule = makeSchedule('2026-03-01', {
+        isSplitClass: true,
+        splitType: 'senior_discussion',
+      });
       const upperAssignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
       const lowerAssignment = Assignment.create(schedule.id, 2, [m3.id, m4.id]);
 
@@ -359,7 +397,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'en',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'en',
       );
       expect(result).toContain('📚 Split: Grades 1-4 & Grades 5-6 (discussion)');
       expect(result).toContain('Grades 1-4: Charlie & Diana');
@@ -384,7 +427,12 @@ describe('formatLineMessage', () => {
       members.set(m4.id, m4);
 
       const result = formatLineMessage(
-        [upperAssignment, lowerAssignment], [schedule], members, 2026, 3, 'ja',
+        [upperAssignment, lowerAssignment],
+        [schedule],
+        members,
+        2026,
+        3,
+        'ja',
       );
       expect(result).toContain('📚 1~3年と4~6年に分けてクラス');
       expect(result).toContain('1~3年:');

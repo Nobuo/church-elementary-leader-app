@@ -136,9 +136,7 @@ describe('analyzeFourWeekRepeats', () => {
       makeAssignment('2026-05-03', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-05-10', [{ id: 'm1', name: '田中' }]),
     ];
-    const adjacentMonths = [
-      makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }]),
-    ];
+    const adjacentMonths = [makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }])];
 
     const result = analyzeFourWeekRepeats(currentMonth, adjacentMonths);
 
@@ -158,9 +156,7 @@ describe('analyzeFourWeekRepeats', () => {
       makeAssignment('2026-04-05', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-04-26', [{ id: 'm1', name: '田中' }]),
     ];
-    const adjacentMonths = [
-      makeAssignment('2026-05-17', [{ id: 'm1', name: '田中' }]),
-    ];
+    const adjacentMonths = [makeAssignment('2026-05-17', [{ id: 'm1', name: '田中' }])];
 
     const result = analyzeFourWeekRepeats(currentMonth, adjacentMonths);
 
@@ -173,9 +169,7 @@ describe('analyzeFourWeekRepeats', () => {
   });
 
   it('ignores repeats that occur solely in adjacent months without touching the displayed month', () => {
-    const currentMonth = [
-      makeAssignment('2026-05-24', [{ id: 'm1', name: '田中' }]),
-    ];
+    const currentMonth = [makeAssignment('2026-05-24', [{ id: 'm1', name: '田中' }])];
     const adjacentMonths = [
       makeAssignment('2026-04-05', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }]), // 35 days before 5/24

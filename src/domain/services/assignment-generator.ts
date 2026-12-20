@@ -83,13 +83,9 @@ function buildPoolBalanceContext(
   }
 
   const poolMinRecentCount =
-    candidates.length > 0
-      ? Math.min(...candidates.map((m) => recentCounts.get(m.id) ?? 0))
-      : 0;
+    candidates.length > 0 ? Math.min(...candidates.map((m) => recentCounts.get(m.id) ?? 0)) : 0;
   const poolMinFiscalCount =
-    candidates.length > 0
-      ? Math.min(...candidates.map((m) => fiscalCounts.get(m.id) ?? 0))
-      : 0;
+    candidates.length > 0 ? Math.min(...candidates.map((m) => fiscalCounts.get(m.id) ?? 0)) : 0;
 
   return {
     recentCounts,
@@ -561,7 +557,10 @@ export function generateAssignments(
         for (const m of groupResult.members) {
           counts.set(m.id, (counts.get(m.id) ?? 0) + 1);
         }
-        updatePairCounts(groupResult.members.map((m) => m.id), pastPairCounts);
+        updatePairCounts(
+          groupResult.members.map((m) => m.id),
+          pastPairCounts,
+        );
       } else {
         allViolations.push({
           type: ViolationType.UNEQUAL_COUNT,
@@ -574,8 +573,12 @@ export function generateAssignments(
       }
     } else {
       // === 分級日: 2人×2グループ（既存ロジック）===
-      const upperBase = available.filter((m) => m.gradeGroup === GradeGroup.UPPER || m.gradeGroup === GradeGroup.ANY);
-      const lowerBase = available.filter((m) => m.gradeGroup === GradeGroup.LOWER || m.gradeGroup === GradeGroup.ANY);
+      const upperBase = available.filter(
+        (m) => m.gradeGroup === GradeGroup.UPPER || m.gradeGroup === GradeGroup.ANY,
+      );
+      const lowerBase = available.filter(
+        (m) => m.gradeGroup === GradeGroup.LOWER || m.gradeGroup === GradeGroup.ANY,
+      );
 
       // 分級日では、バイリンガル（BOTH）メンバーが学年境界をまたげるようにする
       let upperMembers = upperBase;
@@ -583,16 +586,10 @@ export function generateAssignments(
       const upperBothCount = upperBase.filter((m) => m.language === Language.BOTH).length;
       const lowerBothCount = lowerBase.filter((m) => m.language === Language.BOTH).length;
       if (lowerBothCount < 1 && upperBothCount > 2) {
-        lowerMembers = [
-          ...lowerBase,
-          ...upperBase.filter((m) => m.language === Language.BOTH),
-        ];
+        lowerMembers = [...lowerBase, ...upperBase.filter((m) => m.language === Language.BOTH)];
       }
       if (upperBothCount < 1 && lowerBothCount > 2) {
-        upperMembers = [
-          ...upperBase,
-          ...lowerBase.filter((m) => m.language === Language.BOTH),
-        ];
+        upperMembers = [...upperBase, ...lowerBase.filter((m) => m.language === Language.BOTH)];
       }
 
       if (upperMembers.length < 2 || lowerMembers.length < 2) {
@@ -602,7 +599,11 @@ export function generateAssignments(
           memberIds: [],
           message: `Not enough members for ${dateStr}: ${upperMembers.length} upper, ${lowerMembers.length} lower`,
           messageKey: 'violations.notEnoughMembers',
-          messageParams: { date: dateStr, upper: String(upperMembers.length), lower: String(lowerMembers.length) },
+          messageParams: {
+            date: dateStr,
+            upper: String(upperMembers.length),
+            lower: String(lowerMembers.length),
+          },
         });
         if (upperMembers.length < 1 || lowerMembers.length < 1) continue;
       }

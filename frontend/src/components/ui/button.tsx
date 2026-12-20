@@ -9,10 +9,12 @@ const buttonVariants = cva(
       variant: {
         primary: 'bg-blue-600 text-white shadow-xs hover:bg-blue-700',
         secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200',
-        outline: 'border border-slate-200 bg-white text-slate-800 shadow-xs hover:bg-slate-50 hover:border-slate-300',
+        outline:
+          'border border-slate-200 bg-white text-slate-800 shadow-xs hover:bg-slate-50 hover:border-slate-300',
         ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
         destructive: 'bg-red-600 text-white shadow-xs hover:bg-red-700',
-        destructiveOutline: 'border border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300',
+        destructiveOutline:
+          'border border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300',
       },
       size: {
         default: 'h-9 px-3.5 py-2',
@@ -29,9 +31,10 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
 
 export function Button({ className, variant, size, type = 'button', ...props }: ButtonProps) {
-  return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return (
+    <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  );
 }

@@ -42,7 +42,19 @@ export class SqliteScheduleRepository implements ScheduleRepository {
         `INSERT OR REPLACE INTO schedules (id, date, is_excluded, is_event, is_ebt, is_split_class, split_type, event_name_ja, event_name_en, leader_count, year)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(schedule.id, schedule.date, schedule.isExcluded ? 1 : 0, schedule.isEvent ? 1 : 0, schedule.isEbt ? 1 : 0, schedule.isSplitClass ? 1 : 0, schedule.splitType, schedule.eventNameJa, schedule.eventNameEn, schedule.leaderCount, schedule.year);
+      .run(
+        schedule.id,
+        schedule.date,
+        schedule.isExcluded ? 1 : 0,
+        schedule.isEvent ? 1 : 0,
+        schedule.isEbt ? 1 : 0,
+        schedule.isSplitClass ? 1 : 0,
+        schedule.splitType,
+        schedule.eventNameJa,
+        schedule.eventNameEn,
+        schedule.leaderCount,
+        schedule.year,
+      );
   }
 
   findById(id: ScheduleId): Schedule | null {

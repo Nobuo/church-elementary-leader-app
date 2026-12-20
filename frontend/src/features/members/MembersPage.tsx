@@ -298,7 +298,15 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                           <Badge variant={m.gradeGroup === 'UPPER' ? 'blue' : 'slate'}>
                             {gradeLabel(m.gradeGroup)}
                           </Badge>
-                          <Badge variant={m.language === 'BOTH' ? 'purple' : m.language === 'ENGLISH' ? 'blue' : 'slate'}>
+                          <Badge
+                            variant={
+                              m.language === 'BOTH'
+                                ? 'purple'
+                                : m.language === 'ENGLISH'
+                                  ? 'blue'
+                                  : 'slate'
+                            }
+                          >
                             {langLabel(m.language)}
                           </Badge>
                           <Badge variant="slate">{genderLabel(m.gender)}</Badge>
@@ -311,15 +319,25 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                           {m.sameGenderOnly && <Badge variant="amber">{t('sameGenderOnly')}</Badge>}
                           {spouseName && (
                             <span>
-                              {t('spouse')}: <strong className="font-medium text-slate-800">{spouseName}</strong>
+                              {t('spouse')}:{' '}
+                              <strong className="font-medium text-slate-800">{spouseName}</strong>
                             </span>
                           )}
-                          {!m.sameGenderOnly && !spouseName && <span className="text-slate-400">—</span>}
+                          {!m.sameGenderOnly && !spouseName && (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </div>
                       </td>
 
-                      <td data-label={t('availableDates')} className="px-4 py-3 align-middle text-xs text-slate-700">
-                        {m.availableDates ? <Badge variant="slate">{datesLabel}</Badge> : datesLabel}
+                      <td
+                        data-label={t('availableDates')}
+                        className="px-4 py-3 align-middle text-xs text-slate-700"
+                      >
+                        {m.availableDates ? (
+                          <Badge variant="slate">{datesLabel}</Badge>
+                        ) : (
+                          datesLabel
+                        )}
                       </td>
 
                       <td data-label={t('status')} className="px-4 py-3 align-middle">
@@ -327,7 +345,9 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                           <Badge variant={m.isActive ? 'green' : 'red'}>
                             {m.isActive ? t('active') : t('inactive')}
                           </Badge>
-                          {m.excludeFromAutoAssign && <Badge variant="amber">{t('manualOnly')}</Badge>}
+                          {m.excludeFromAutoAssign && (
+                            <Badge variant="amber">{t('manualOnly')}</Badge>
+                          )}
                         </div>
                       </td>
 
@@ -354,11 +374,7 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                               <span>{t('deactivate')}</span>
                             </Button>
                           ) : (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => handleReactivate(m)}
-                            >
+                            <Button variant="outline" size="xs" onClick={() => handleReactivate(m)}>
                               <UserCheck className="h-3 w-3" />
                               <span>{t('reactivate')}</span>
                             </Button>

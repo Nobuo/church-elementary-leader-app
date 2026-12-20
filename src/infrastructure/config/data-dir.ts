@@ -19,8 +19,7 @@ export function resolveDataDir(appName: string): string {
       return path.join(localAppData, appName);
     }
     case 'linux': {
-      const xdgDataHome =
-        process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+      const xdgDataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
       return path.join(xdgDataHome, appName);
     }
     default:

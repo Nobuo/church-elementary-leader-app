@@ -145,9 +145,7 @@ export function generateMonthlyAssignments(
     scheduleMap.set(s.id, s);
   }
 
-  const otherScheduleIdsWithAssignments = new Set(
-    existingAssignmentsAll.map((a) => a.scheduleId),
-  );
+  const otherScheduleIdsWithAssignments = new Set(existingAssignmentsAll.map((a) => a.scheduleId));
   const newlyAssignedScheduleIds = new Set(assignments.map((a) => a.scheduleId));
   const assignedSundays = allFiscalYearSchedules.filter(
     (s) =>
@@ -308,9 +306,16 @@ export function adjustAssignment(
     for (const s of allFiscalYearSchedules) {
       scheduleDateMap.set(s.id, s.date);
     }
-    const allAssignments = assignmentRepo.findByScheduleIds(allFiscalYearSchedules.map((s) => s.id));
+    const allAssignments = assignmentRepo.findByScheduleIds(
+      allFiscalYearSchedules.map((s) => s.id),
+    );
     const otherAssignments = allAssignments.filter((a) => a.id !== updated.id);
-    const intervalViolation = checkMinInterval(newMembIdBranded, date, otherAssignments, scheduleDateMap);
+    const intervalViolation = checkMinInterval(
+      newMembIdBranded,
+      date,
+      otherAssignments,
+      scheduleDateMap,
+    );
     if (intervalViolation) violations.push(intervalViolation);
   }
 
@@ -640,9 +645,16 @@ export function assignToVacantSlot(
     for (const s of allFiscalYearSchedules) {
       scheduleDateMap.set(s.id, s.date);
     }
-    const allAssignments = assignmentRepo.findByScheduleIds(allFiscalYearSchedules.map((s) => s.id));
+    const allAssignments = assignmentRepo.findByScheduleIds(
+      allFiscalYearSchedules.map((s) => s.id),
+    );
     const otherAssignments = allAssignments.filter((a) => a.id !== updated.id);
-    const intervalViolation = checkMinInterval(newMembIdBranded, date, otherAssignments, scheduleDateMap);
+    const intervalViolation = checkMinInterval(
+      newMembIdBranded,
+      date,
+      otherAssignments,
+      scheduleDateMap,
+    );
     if (intervalViolation) violations.push(intervalViolation);
   }
 

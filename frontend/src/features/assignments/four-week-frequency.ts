@@ -139,7 +139,10 @@ export function analyzeFourWeekRepeats(
       if (countIn4Weeks >= 2) {
         const currentDay = allDates[idx].day;
         const nearbyDates = allDates
-          .filter((entry) => entry.date !== date && Math.abs(entry.day - currentDay) <= FOUR_WEEK_SPAN_DAYS)
+          .filter(
+            (entry) =>
+              entry.date !== date && Math.abs(entry.day - currentDay) <= FOUR_WEEK_SPAN_DAYS,
+          )
           .map((entry) => entry.date);
 
         byMemberDate.set(makeMemberDateKey(memberId, date), {

@@ -73,9 +73,8 @@ export function getAssignmentCandidates(
   const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear);
   const autoAssignMembers = activeMembers.filter((m) => !m.excludeFromAutoAssign);
   const activeCounts = autoAssignMembers.map((m) => countMap.get(m.id) ?? 0);
-  const avgCount = activeCounts.length > 0
-    ? activeCounts.reduce((a, b) => a + b, 0) / activeCounts.length
-    : 0;
+  const avgCount =
+    activeCounts.length > 0 ? activeCounts.reduce((a, b) => a + b, 0) / activeCounts.length : 0;
 
   const candidates = activeMembers
     .filter((m) => !excludeIds.includes(m.id))
@@ -83,7 +82,8 @@ export function getAssignmentCandidates(
       const exclusionWarnings: string[] = [];
 
       if (!m.isAvailableOn(date)) exclusionWarnings.push('unavailableDate');
-      if (isEventDay && m.memberType === MemberType.HELPER) exclusionWarnings.push('helperOnEventDay');
+      if (isEventDay && m.memberType === MemberType.HELPER)
+        exclusionWarnings.push('helperOnEventDay');
 
       if (isEbtDay && m.language === Language.ENGLISH) {
         let hasNonEbtDate = true;
@@ -96,7 +96,8 @@ export function getAssignmentCandidates(
       }
 
       if (role && (role === GradeGroup.UPPER || role === GradeGroup.LOWER)) {
-        const isAllowedRole = m.gradeGroup === role || (isSplitClass && m.language === Language.BOTH);
+        const isAllowedRole =
+          m.gradeGroup === role || (isSplitClass && m.language === Language.BOTH);
         if (!isAllowedRole) exclusionWarnings.push('gradeGroupMismatch');
       }
 
@@ -114,17 +115,20 @@ export function getAssignmentCandidates(
       }
 
       if (checkMonthlyDuplicate(m.id, monthAssignments)) warnings.push('monthlyDuplicate');
-      if (checkMinInterval(m.id, date, allAssignments, scheduleDateMap)) warnings.push('minInterval');
+      if (checkMinInterval(m.id, date, allAssignments, scheduleDateMap))
+        warnings.push('minInterval');
 
       if (isSplitClass && m.language !== Language.BOTH) {
         warnings.push('classLanguageCoverage');
       }
 
       const count = countMap.get(m.id) ?? 0;
-      if (!m.excludeFromAutoAssign && avgCount > 0 && count > avgCount) warnings.push('excessiveCount');
+      if (!m.excludeFromAutoAssign && avgCount > 0 && count > avgCount)
+        warnings.push('excessiveCount');
 
       const isCrossover = role ? m.gradeGroup !== role : false;
-      if (isCrossover && !warnings.includes('gradeGroupMismatch')) warnings.push('gradeGroupMismatch');
+      if (isCrossover && !warnings.includes('gradeGroupMismatch'))
+        warnings.push('gradeGroupMismatch');
 
       return {
         id: m.id,
@@ -141,7 +145,8 @@ export function getAssignmentCandidates(
     });
 
   candidates.sort((a, b) => {
-    if (a.excludeFromAutoAssign !== b.excludeFromAutoAssign) return a.excludeFromAutoAssign ? 1 : -1;
+    if (a.excludeFromAutoAssign !== b.excludeFromAutoAssign)
+      return a.excludeFromAutoAssign ? 1 : -1;
     if (a.recommended !== b.recommended) return a.recommended ? -1 : 1;
     if (a.warnings.length !== b.warnings.length) return a.warnings.length - b.warnings.length;
     return a.count - b.count;

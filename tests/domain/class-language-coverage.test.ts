@@ -112,12 +112,10 @@ describe('assignment generator with split-class', () => {
     ];
 
     const schedule = makeSchedule('2026-04-05', true);
-    const { assignments, violations } = generateAssignments(
-      [schedule], members, [], new Map(),
-    );
+    const { assignments, violations } = generateAssignments([schedule], members, [], new Map());
 
     expect(assignments).toHaveLength(2);
-    const classViolations = violations.filter(v => v.type === 'CLASS_LANGUAGE_COVERAGE');
+    const classViolations = violations.filter((v) => v.type === 'CLASS_LANGUAGE_COVERAGE');
     expect(classViolations).toHaveLength(0);
   });
 
@@ -130,11 +128,9 @@ describe('assignment generator with split-class', () => {
     ];
 
     const schedule = makeSchedule('2026-04-05', true);
-    const { violations } = generateAssignments(
-      [schedule], members, [], new Map(),
-    );
+    const { violations } = generateAssignments([schedule], members, [], new Map());
 
-    const classViolations = violations.filter(v => v.type === 'CLASS_LANGUAGE_COVERAGE');
+    const classViolations = violations.filter((v) => v.type === 'CLASS_LANGUAGE_COVERAGE');
     expect(classViolations.length).toBeGreaterThanOrEqual(1);
     expect(classViolations[0].messageParams.count).toBe('1');
   });
@@ -148,11 +144,9 @@ describe('assignment generator with split-class', () => {
     ];
 
     const schedule = makeSchedule('2026-04-05', true);
-    const { violations } = generateAssignments(
-      [schedule], members, [], new Map(),
-    );
+    const { violations } = generateAssignments([schedule], members, [], new Map());
 
-    const classViolations = violations.filter(v => v.type === 'CLASS_LANGUAGE_COVERAGE');
+    const classViolations = violations.filter((v) => v.type === 'CLASS_LANGUAGE_COVERAGE');
     expect(classViolations.length).toBeGreaterThanOrEqual(1);
     expect(classViolations[0].messageParams.count).toBe('0');
   });
@@ -167,11 +161,9 @@ describe('assignment generator with split-class', () => {
 
     // 分級日ではない日
     const schedule = makeSchedule('2026-04-05', false);
-    const { violations } = generateAssignments(
-      [schedule], members, [], new Map(),
-    );
+    const { violations } = generateAssignments([schedule], members, [], new Map());
 
-    const classViolations = violations.filter(v => v.type === 'CLASS_LANGUAGE_COVERAGE');
+    const classViolations = violations.filter((v) => v.type === 'CLASS_LANGUAGE_COVERAGE');
     expect(classViolations).toHaveLength(0);
   });
 
@@ -187,11 +179,9 @@ describe('assignment generator with split-class', () => {
     ];
 
     const schedule = makeSchedule('2026-04-05', true);
-    const { violations } = generateAssignments(
-      [schedule], members, [], new Map(),
-    );
+    const { violations } = generateAssignments([schedule], members, [], new Map());
 
-    const classViolations = violations.filter(v => v.type === 'CLASS_LANGUAGE_COVERAGE');
+    const classViolations = violations.filter((v) => v.type === 'CLASS_LANGUAGE_COVERAGE');
     expect(classViolations).toHaveLength(0);
   });
 });

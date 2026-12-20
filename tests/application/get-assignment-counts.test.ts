@@ -37,9 +37,7 @@ function createMockMemberRepo(members: Member[]): MemberRepository {
   };
 }
 
-function createMockAssignmentRepo(
-  countMap: Map<MemberId, number>,
-): AssignmentRepository {
+function createMockAssignmentRepo(countMap: Map<MemberId, number>): AssignmentRepository {
   return {
     save: () => {},
     findById: () => null,

@@ -3,7 +3,12 @@ import { MemberId, asMemberId } from '@shared/types';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { MemberType } from '@domain/value-objects/member-type';
 import { MemberDto, toMemberDto } from '@application/dto/member-dto';
-import { isValidGender, isValidLanguage, isValidGradeGroup, isValidMemberType } from '@shared/validators';
+import {
+  isValidGender,
+  isValidLanguage,
+  isValidGradeGroup,
+  isValidMemberType,
+} from '@shared/validators';
 
 export interface UpdateMemberInput {
   id: string;
@@ -26,10 +31,14 @@ export function updateMember(
   const member = memberRepo.findById(asMemberId(input.id));
   if (!member) return err('Member not found');
 
-  if (input.gender !== undefined && !isValidGender(input.gender)) return err(`Invalid gender: ${input.gender}`);
-  if (input.language !== undefined && !isValidLanguage(input.language)) return err(`Invalid language: ${input.language}`);
-  if (input.gradeGroup !== undefined && !isValidGradeGroup(input.gradeGroup)) return err(`Invalid gradeGroup: ${input.gradeGroup}`);
-  if (input.memberType !== undefined && !isValidMemberType(input.memberType)) return err(`Invalid memberType: ${input.memberType}`);
+  if (input.gender !== undefined && !isValidGender(input.gender))
+    return err(`Invalid gender: ${input.gender}`);
+  if (input.language !== undefined && !isValidLanguage(input.language))
+    return err(`Invalid language: ${input.language}`);
+  if (input.gradeGroup !== undefined && !isValidGradeGroup(input.gradeGroup))
+    return err(`Invalid gradeGroup: ${input.gradeGroup}`);
+  if (input.memberType !== undefined && !isValidMemberType(input.memberType))
+    return err(`Invalid memberType: ${input.memberType}`);
 
   const changes: Record<string, unknown> = {};
   if (input.name !== undefined) changes.name = input.name;
@@ -40,7 +49,8 @@ export function updateMember(
   if (input.memberType !== undefined) changes.memberType = input.memberType;
   if (input.sameGenderOnly !== undefined) changes.sameGenderOnly = input.sameGenderOnly;
   if (input.availableDates !== undefined) changes.availableDates = input.availableDates;
-  if (input.excludeFromAutoAssign !== undefined) changes.excludeFromAutoAssign = input.excludeFromAutoAssign;
+  if (input.excludeFromAutoAssign !== undefined)
+    changes.excludeFromAutoAssign = input.excludeFromAutoAssign;
 
   // 配偶者変更の処理
   const oldSpouseId = member.spouseId;

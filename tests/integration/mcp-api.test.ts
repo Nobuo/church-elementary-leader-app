@@ -50,10 +50,7 @@ describe('MCP API (/mcp)', () => {
     });
 
     it('rejects GET /mcp with 405 when authenticated', async () => {
-      await t.request
-        .get('/mcp')
-        .set('Authorization', `Bearer ${TEST_TOKEN}`)
-        .expect(405);
+      await t.request.get('/mcp').set('Authorization', `Bearer ${TEST_TOKEN}`).expect(405);
     });
   });
 
@@ -77,7 +74,9 @@ describe('MCP API (/mcp)', () => {
       expect(pingRes.body.result).toEqual({});
 
       const toolsRes = await mcpCall('tools/list').expect(200);
-      const toolNames = (toolsRes.body.result.tools as Array<{ name: string }>).map((tool) => tool.name);
+      const toolNames = (toolsRes.body.result.tools as Array<{ name: string }>).map(
+        (tool) => tool.name,
+      );
       expect(toolNames).toContain('list_members');
       expect(toolNames).toContain('register_member');
       expect(toolNames).toContain('generate_monthly_assignments');
@@ -125,10 +124,15 @@ describe('MCP API (/mcp)', () => {
 
       const genSched = await callTool('generate_monthly_schedule', { year: 2027, month: 5 });
       expect(genSched.isError).toBe(false);
-      const schedules = (genSched.structuredContent as { schedules: Array<{ id: string; date: string }> }).schedules;
+      const schedules = (
+        genSched.structuredContent as { schedules: Array<{ id: string; date: string }> }
+      ).schedules;
       expect(schedules.length).toBeGreaterThanOrEqual(4);
 
-      const toggled = await callTool('toggle_schedule_flag', { id: schedules[0].id, flag: 'event' });
+      const toggled = await callTool('toggle_schedule_flag', {
+        id: schedules[0].id,
+        flag: 'event',
+      });
       expect((toggled.structuredContent as { isEvent: boolean }).isEvent).toBe(true);
 
       const named = await callTool('set_schedule_event_name', {
@@ -136,14 +140,18 @@ describe('MCP API (/mcp)', () => {
         eventNameJa: '母の日イベント',
         eventNameEn: "Mother's Day",
       });
-      expect((named.structuredContent as { eventNameJa: string }).eventNameJa).toBe('母の日イベント');
+      expect((named.structuredContent as { eventNameJa: string }).eventNameJa).toBe(
+        '母の日イベント',
+      );
 
       const genAssign = await callTool('generate_monthly_assignments', { year: 2027, month: 5 });
       expect(genAssign.isError).toBe(false);
       const assignmentsResult = genAssign.structuredContent as {
         assignments: Array<{ id: string | null; date: string; members: Array<{ id: string }> }>;
       };
-      const firstAssignment = assignmentsResult.assignments.find((a) => a.id !== null && a.members.length > 0);
+      const firstAssignment = assignmentsResult.assignments.find(
+        (a) => a.id !== null && a.members.length > 0,
+      );
       expect(firstAssignment).toBeDefined();
 
       const targetMemberId = firstAssignment!.members[0].id;
@@ -157,7 +165,8 @@ describe('MCP API (/mcp)', () => {
         date: firstAssignment!.date,
         includeNonRecommended: true,
       });
-      const candidates = (candidatesRes.structuredContent as { candidates: Array<{ id: string }> }).candidates;
+      const candidates = (candidatesRes.structuredContent as { candidates: Array<{ id: string }> })
+        .candidates;
       expect(candidates.length).toBeGreaterThan(0);
 
       const assignRes = await callTool('assign_to_vacant_slot', {

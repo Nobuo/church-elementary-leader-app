@@ -27,15 +27,18 @@ describe('Yearly Combination Verification', () => {
 
     // 配偶者制約テストのため、配偶者付きの PARENT_COUPLE を追加する
     const husband = members[0];
-    await t.request.post('/api/members').send({
-      name: '配偶者A',
-      gender: 'FEMALE',
-      language: 'ENGLISH',
-      gradeGroup: 'LOWER',
-      memberType: 'PARENT_COUPLE',
-      sameGenderOnly: false,
-      spouseId: husband.id,
-    }).expect(201);
+    await t.request
+      .post('/api/members')
+      .send({
+        name: '配偶者A',
+        gender: 'FEMALE',
+        language: 'ENGLISH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_COUPLE',
+        sameGenderOnly: false,
+        spouseId: husband.id,
+      })
+      .expect(201);
 
     // 「現在月または過去月はクリア不可」制約を避けるため、未来の年度を使う
     const fiscalYear = new Date().getFullYear() + 1;
@@ -85,15 +88,13 @@ describe('Yearly Combination Verification', () => {
         sundayCount: activeSundays.length,
         assignmentCount: genRes.body.assignments.length,
         violations: genRes.body.violations,
-        pairings: genRes.body.assignments.map((a: {
-          date: string;
-          groupNumber: number;
-          members: Array<{ name: string }>;
-        }) => ({
-          date: a.date,
-          group: a.groupNumber,
-          members: a.members.map((m: { name: string }) => m.name),
-        })),
+        pairings: genRes.body.assignments.map(
+          (a: { date: string; groupNumber: number; members: Array<{ name: string }> }) => ({
+            date: a.date,
+            group: a.groupNumber,
+            members: a.members.map((m: { name: string }) => m.name),
+          }),
+        ),
       });
     }
 
@@ -107,16 +108,12 @@ describe('Yearly Combination Verification', () => {
     // === フェーズ4: 全クリアして4月から再生成 ===
     // 全月を逆順でクリアする
     for (const { year, month } of [...months].reverse()) {
-      await t.request
-        .delete(`/api/assignments?year=${year}&month=${month}`)
-        .expect(200);
+      await t.request.delete(`/api/assignments?year=${year}&month=${month}`).expect(200);
     }
 
     // すべてクリアされたことを確認する
     for (const { year, month } of months) {
-      const check = await t.request
-        .get(`/api/assignments?year=${year}&month=${month}`)
-        .expect(200);
+      const check = await t.request.get(`/api/assignments?year=${year}&month=${month}`).expect(200);
       expect(check.body.length).toBe(0);
     }
 
@@ -134,15 +131,13 @@ describe('Yearly Combination Verification', () => {
         sundayCount: schedules.length,
         assignmentCount: genRes.body.assignments.length,
         violations: genRes.body.violations,
-        pairings: genRes.body.assignments.map((a: {
-          date: string;
-          groupNumber: number;
-          members: Array<{ name: string }>;
-        }) => ({
-          date: a.date,
-          group: a.groupNumber,
-          members: a.members.map((m: { name: string }) => m.name),
-        })),
+        pairings: genRes.body.assignments.map(
+          (a: { date: string; groupNumber: number; members: Array<{ name: string }> }) => ({
+            date: a.date,
+            group: a.groupNumber,
+            members: a.members.map((m: { name: string }) => m.name),
+          }),
+        ),
       });
     }
 
@@ -155,9 +150,7 @@ describe('Yearly Combination Verification', () => {
 
     // === フェーズ6: 安定性確認のため全クリアして再度生成 ===
     for (const { year, month } of [...months].reverse()) {
-      await t.request
-        .delete(`/api/assignments?year=${year}&month=${month}`)
-        .expect(200);
+      await t.request.delete(`/api/assignments?year=${year}&month=${month}`).expect(200);
     }
 
     const thirdReport: typeof report = [];
@@ -172,15 +165,13 @@ describe('Yearly Combination Verification', () => {
         sundayCount: allSchedules[`${year}-${month}`].length,
         assignmentCount: genRes.body.assignments.length,
         violations: genRes.body.violations,
-        pairings: genRes.body.assignments.map((a: {
-          date: string;
-          groupNumber: number;
-          members: Array<{ name: string }>;
-        }) => ({
-          date: a.date,
-          group: a.groupNumber,
-          members: a.members.map((m: { name: string }) => m.name),
-        })),
+        pairings: genRes.body.assignments.map(
+          (a: { date: string; groupNumber: number; members: Array<{ name: string }> }) => ({
+            date: a.date,
+            group: a.groupNumber,
+            members: a.members.map((m: { name: string }) => m.name),
+          }),
+        ),
       });
     }
 
@@ -202,7 +193,11 @@ describe('Yearly Combination Verification', () => {
       for (const monthData of rep) {
         totalViolations += monthData.violations.length;
         for (const v of monthData.violations) {
-          if (v.type === 'LANGUAGE_COVERAGE' || v.type === 'SAME_GENDER' || v.type === 'CLASS_LANGUAGE_COVERAGE') {
+          if (
+            v.type === 'LANGUAGE_COVERAGE' ||
+            v.type === 'SAME_GENDER' ||
+            v.type === 'CLASS_LANGUAGE_COVERAGE'
+          ) {
             hardViolations++;
           }
         }
@@ -224,7 +219,9 @@ describe('Yearly Combination Verification', () => {
 
     // --- レポート出力 ---
     console.log('\n' + '='.repeat(80));
-    console.log(`年間組み合わせ検証レポート（${fiscalYear}年度: ${fiscalYear}/4〜${fiscalYear + 1}/3）`);
+    console.log(
+      `年間組み合わせ検証レポート（${fiscalYear}年度: ${fiscalYear}/4〜${fiscalYear + 1}/3）`,
+    );
     console.log('='.repeat(80));
 
     console.log('\n--- メンバー構成 ---');
@@ -242,7 +239,19 @@ describe('Yearly Combination Verification', () => {
     }
     console.log(`  合計: ${totalSundays}日曜日`);
 
-    function printRunReport(name: string, rep: typeof report, stats: ReturnType<typeof collectPairStats>, counts: { summary: { max: { count: number; memberName: string }; min: { count: number; memberName: string }; average: number }; members: Array<{ name: string; count: number }> }) {
+    function printRunReport(
+      name: string,
+      rep: typeof report,
+      stats: ReturnType<typeof collectPairStats>,
+      counts: {
+        summary: {
+          max: { count: number; memberName: string };
+          min: { count: number; memberName: string };
+          average: number;
+        };
+        members: Array<{ name: string; count: number }>;
+      },
+    ) {
       console.log(`\n${'─'.repeat(80)}`);
       console.log(`【${name}】`);
       console.log(`${'─'.repeat(80)}`);
@@ -271,7 +280,7 @@ describe('Yearly Combination Verification', () => {
       console.log('\n  [ペア組み合わせの多様性]');
       const sortedPairs = [...stats.pairCounts.entries()].sort((a, b) => b[1] - a[1]);
       console.log(`    ユニークペア数: ${sortedPairs.length}`);
-      console.log(`    最頻ペア (上位10):`)
+      console.log(`    最頻ペア (上位10):`);
       for (const [pair, count] of sortedPairs.slice(0, 10)) {
         console.log(`      ${pair}: ${count}回`);
       }
@@ -295,9 +304,15 @@ describe('Yearly Combination Verification', () => {
     console.log(`${'═'.repeat(80)}`);
 
     // 再生成で異なるペアが作られることを確認する（シャッフルのランダム性による）
-    const run1Pairings = report.flatMap((m) => m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`));
-    const run2Pairings = regeneratedReport.flatMap((m) => m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`));
-    const run3Pairings = thirdReport.flatMap((m) => m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`));
+    const run1Pairings = report.flatMap((m) =>
+      m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`),
+    );
+    const run2Pairings = regeneratedReport.flatMap((m) =>
+      m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`),
+    );
+    const run3Pairings = thirdReport.flatMap((m) =>
+      m.pairings.map((p) => `${p.date}:G${p.group}:${[...p.members].sort().join('+')}`),
+    );
 
     const run1Set = new Set(run1Pairings);
     const run2Set = new Set(run2Pairings);
@@ -310,9 +325,15 @@ describe('Yearly Combination Verification', () => {
     console.log(`  Run1 total pairings: ${run1Pairings.length}`);
     console.log(`  Run2 total pairings: ${run2Pairings.length}`);
     console.log(`  Run3 total pairings: ${run3Pairings.length}`);
-    console.log(`  Run1-Run2 一致率: ${overlap12}/${run1Pairings.length} (${Math.round((overlap12 / run1Pairings.length) * 100)}%)`);
-    console.log(`  Run2-Run3 一致率: ${overlap23}/${run2Pairings.length} (${Math.round((overlap23 / run2Pairings.length) * 100)}%)`);
-    console.log(`  Run1-Run3 一致率: ${overlap13}/${run1Pairings.length} (${Math.round((overlap13 / run1Pairings.length) * 100)}%)`);
+    console.log(
+      `  Run1-Run2 一致率: ${overlap12}/${run1Pairings.length} (${Math.round((overlap12 / run1Pairings.length) * 100)}%)`,
+    );
+    console.log(
+      `  Run2-Run3 一致率: ${overlap23}/${run2Pairings.length} (${Math.round((overlap23 / run2Pairings.length) * 100)}%)`,
+    );
+    console.log(
+      `  Run1-Run3 一致率: ${overlap13}/${run1Pairings.length} (${Math.round((overlap13 / run1Pairings.length) * 100)}%)`,
+    );
 
     // === 厳格なアサーション ===
 
@@ -363,16 +384,86 @@ describe('Yearly Combination Verification', () => {
   it('should handle mixed combined/split-class days across a full year', async () => {
     // === 準備: メンバーを登録（分級日のカバーには BOTH メンバーが必要）===
     const memberInputs = [
-      { name: 'U1', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'U2', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'U3', gender: 'MALE', language: 'BOTH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'U4', gender: 'FEMALE', language: 'ENGLISH', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'U5', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'L1', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'L2', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'L3', gender: 'FEMALE', language: 'BOTH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'L4', gender: 'MALE', language: 'ENGLISH', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
-      { name: 'L5', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'LOWER', memberType: 'PARENT_SINGLE', sameGenderOnly: false },
+      {
+        name: 'U1',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'U2',
+        gender: 'FEMALE',
+        language: 'JAPANESE',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'U3',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'U4',
+        gender: 'FEMALE',
+        language: 'ENGLISH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'U5',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'L1',
+        gender: 'FEMALE',
+        language: 'BOTH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'L2',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'L3',
+        gender: 'FEMALE',
+        language: 'BOTH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'L4',
+        gender: 'MALE',
+        language: 'ENGLISH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
+      {
+        name: 'L5',
+        gender: 'FEMALE',
+        language: 'JAPANESE',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_SINGLE',
+        sameGenderOnly: false,
+      },
     ];
     for (const input of memberInputs) {
       await t.request.post('/api/members').send(input).expect(201);
@@ -450,13 +541,19 @@ describe('Yearly Combination Verification', () => {
         if (a.gradeGroup === 'MIXED') {
           combinedDayGroups.push({ date: a.date, memberCount: a.members.length });
         } else {
-          splitDayGroups.push({ date: a.date, groupNumber: a.groupNumber, memberCount: a.members.length });
+          splitDayGroups.push({
+            date: a.date,
+            groupNumber: a.groupNumber,
+            memberCount: a.members.length,
+          });
         }
       }
 
       const hardViolations = genRes.body.violations.filter(
         (v: { type: string }) =>
-          v.type === 'LANGUAGE_COVERAGE' || v.type === 'SAME_GENDER' || v.type === 'CLASS_LANGUAGE_COVERAGE',
+          v.type === 'LANGUAGE_COVERAGE' ||
+          v.type === 'SAME_GENDER' ||
+          v.type === 'CLASS_LANGUAGE_COVERAGE',
       );
       totalHardViolations += hardViolations.length;
       totalAssignments += assignments.length;
@@ -529,7 +626,9 @@ describe('Yearly Combination Verification', () => {
       const combined = m.combinedDayGroups.length;
       const split = m.splitDayGroups.length / 2;
       const vCount = m.violations.length;
-      console.log(`    ${m.month}: ${m.assignments}件 (合同${combined}日, 分級${split}日, 違反${vCount}件)`);
+      console.log(
+        `    ${m.month}: ${m.assignments}件 (合同${combined}日, 分級${split}日, 違反${vCount}件)`,
+      );
     }
 
     console.log('\n  [割り当て回数]');

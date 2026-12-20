@@ -21,16 +21,11 @@ export function checkAvailability(member: Member, date: string): boolean {
   return member.isAvailableOn(date);
 }
 
-export function checkLanguageBalance(
-  member1: Member,
-  member2: Member,
-): ConstraintViolation | null {
+export function checkLanguageBalance(member1: Member, member2: Member): ConstraintViolation | null {
   return checkLanguageBalanceGroup([member1, member2]);
 }
 
-export function checkLanguageBalanceGroup(
-  members: Member[],
-): ConstraintViolation | null {
+export function checkLanguageBalanceGroup(members: Member[]): ConstraintViolation | null {
   const hasJapanese = members.some((m) => coversJapanese(m.language));
   const hasEnglish = members.some((m) => coversEnglish(m.language));
 
@@ -88,16 +83,11 @@ export function checkMonthlyDuplicate(
   return null;
 }
 
-export function checkSpouseSameGroup(
-  member1: Member,
-  member2: Member,
-): ConstraintViolation | null {
+export function checkSpouseSameGroup(member1: Member, member2: Member): ConstraintViolation | null {
   return checkSpouseSameGroupMulti([member1, member2]);
 }
 
-export function checkSpouseSameGroupMulti(
-  members: Member[],
-): ConstraintViolation | null {
+export function checkSpouseSameGroupMulti(members: Member[]): ConstraintViolation | null {
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
       const mi = members[i];
@@ -190,9 +180,7 @@ export function checkExcessiveCount(
   return violations;
 }
 
-export function checkClassLanguageCoverage(
-  allMembers: Member[],
-): ConstraintViolation[] {
+export function checkClassLanguageCoverage(allMembers: Member[]): ConstraintViolation[] {
   const bothCount = allMembers.filter((m) => m.language === Language.BOTH).length;
   if (bothCount < 2) {
     return [

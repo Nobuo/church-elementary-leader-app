@@ -64,9 +64,7 @@ export function formatLineMessage(
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const title =
-    lang === 'ja'
-      ? `📅 ${year}年${month}月 リーダー担当表`
-      : `📅 ${year}/${month} Leader Schedule`;
+    lang === 'ja' ? `📅 ${year}年${month}月 リーダー担当表` : `📅 ${year}/${month} Leader Schedule`;
 
   const lines: string[] = [title, ''];
 

@@ -347,7 +347,8 @@ const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'restore_history',
-    description: 'Restore database state to a previous history snapshot ID (auto-backs up current state first).',
+    description:
+      'Restore database state to a previous history snapshot ID (auto-backs up current state first).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -449,7 +450,9 @@ function executeTool(
     case 'list_assignments': {
       const ym = requireYearMonth(args);
       if (typeof ym === 'string') return toolError(ym);
-      return toolSuccess(getAssignmentsForMonth(ym.year, ym.month, memberRepo, scheduleRepo, assignmentRepo));
+      return toolSuccess(
+        getAssignmentsForMonth(ym.year, ym.month, memberRepo, scheduleRepo, assignmentRepo),
+      );
     }
 
     case 'get_assignment_counts': {
@@ -528,8 +531,10 @@ function executeTool(
           language: typeof args.language === 'string' ? args.language : undefined,
           gradeGroup: typeof args.gradeGroup === 'string' ? args.gradeGroup : undefined,
           memberType: typeof args.memberType === 'string' ? args.memberType : undefined,
-          sameGenderOnly: typeof args.sameGenderOnly === 'boolean' ? args.sameGenderOnly : undefined,
-          spouseId: args.spouseId === null || typeof args.spouseId === 'string' ? args.spouseId : undefined,
+          sameGenderOnly:
+            typeof args.sameGenderOnly === 'boolean' ? args.sameGenderOnly : undefined,
+          spouseId:
+            args.spouseId === null || typeof args.spouseId === 'string' ? args.spouseId : undefined,
           availableDates:
             args.availableDates === null
               ? null
@@ -595,8 +600,14 @@ function executeTool(
     case 'set_schedule_event_name': {
       const id = typeof args.id === 'string' ? args.id : '';
       if (!id) return toolError('id is required');
-      const nameJa = typeof args.eventNameJa === 'string' && args.eventNameJa.trim() !== '' ? args.eventNameJa.trim() : null;
-      const nameEn = typeof args.eventNameEn === 'string' && args.eventNameEn.trim() !== '' ? args.eventNameEn.trim() : null;
+      const nameJa =
+        typeof args.eventNameJa === 'string' && args.eventNameJa.trim() !== ''
+          ? args.eventNameJa.trim()
+          : null;
+      const nameEn =
+        typeof args.eventNameEn === 'string' && args.eventNameEn.trim() !== ''
+          ? args.eventNameEn.trim()
+          : null;
       const result = setEventName(id, nameJa, nameEn, scheduleRepo);
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
@@ -626,7 +637,13 @@ function executeTool(
     case 'generate_monthly_assignments': {
       const ym = requireYearMonth(args);
       if (typeof ym === 'string') return toolError(ym);
-      const result = generateMonthlyAssignments(ym.year, ym.month, memberRepo, scheduleRepo, assignmentRepo);
+      const result = generateMonthlyAssignments(
+        ym.year,
+        ym.month,
+        memberRepo,
+        scheduleRepo,
+        assignmentRepo,
+      );
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 
@@ -637,7 +654,14 @@ function executeTool(
       if (!assignmentId || !oldMemberId || !newMemberId) {
         return toolError('assignmentId, oldMemberId, and newMemberId are required');
       }
-      const result = adjustAssignment(assignmentId, oldMemberId, newMemberId, assignmentRepo, memberRepo, scheduleRepo);
+      const result = adjustAssignment(
+        assignmentId,
+        oldMemberId,
+        newMemberId,
+        assignmentRepo,
+        memberRepo,
+        scheduleRepo,
+      );
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 
@@ -645,7 +669,13 @@ function executeTool(
       const assignmentId = typeof args.assignmentId === 'string' ? args.assignmentId : '';
       const memberId = typeof args.memberId === 'string' ? args.memberId : '';
       if (!assignmentId || !memberId) return toolError('assignmentId and memberId are required');
-      const result = unassignMember(assignmentId, memberId, assignmentRepo, memberRepo, scheduleRepo);
+      const result = unassignMember(
+        assignmentId,
+        memberId,
+        assignmentRepo,
+        memberRepo,
+        scheduleRepo,
+      );
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 
@@ -653,7 +683,13 @@ function executeTool(
       const assignmentId = typeof args.assignmentId === 'string' ? args.assignmentId : '';
       const memberId = typeof args.memberId === 'string' ? args.memberId : '';
       if (!assignmentId || !memberId) return toolError('assignmentId and memberId are required');
-      const result = assignToVacantSlot(assignmentId, memberId, assignmentRepo, memberRepo, scheduleRepo);
+      const result = assignToVacantSlot(
+        assignmentId,
+        memberId,
+        assignmentRepo,
+        memberRepo,
+        scheduleRepo,
+      );
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 
@@ -664,7 +700,14 @@ function executeTool(
       if (!scheduleId || !memberId || (groupNumber !== 1 && groupNumber !== 2)) {
         return toolError('scheduleId, groupNumber (1 or 2), and memberId are required');
       }
-      const result = createAssignmentGroup(scheduleId, groupNumber, memberId, assignmentRepo, memberRepo, scheduleRepo);
+      const result = createAssignmentGroup(
+        scheduleId,
+        groupNumber,
+        memberId,
+        assignmentRepo,
+        memberRepo,
+        scheduleRepo,
+      );
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 
@@ -683,7 +726,10 @@ function executeTool(
       const ym = requireYearMonth(args);
       if (typeof ym === 'string') return toolError(ym);
       const now = new Date();
-      if (ym.year < now.getFullYear() || (ym.year === now.getFullYear() && ym.month <= now.getMonth() + 1)) {
+      if (
+        ym.year < now.getFullYear() ||
+        (ym.year === now.getFullYear() && ym.month <= now.getMonth() + 1)
+      ) {
         return toolError('Cannot clear current or past month assignments');
       }
       deleteAssignments(ym.year, ym.month, scheduleRepo, assignmentRepo);
@@ -745,7 +791,13 @@ export function createMcpController(
 
   router.post('/', (req: Request, res: Response) => {
     const body = req.body as JsonRpcRequest;
-    if (!body || typeof body !== 'object' || Array.isArray(body) || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      body.jsonrpc !== '2.0' ||
+      typeof body.method !== 'string'
+    ) {
       res.status(400).json({
         jsonrpc: '2.0',
         id: null,
@@ -830,7 +882,11 @@ export function createMcpController(
         }
         if (beforeSnapshot && historyService && !toolResult.isError) {
           try {
-            historyService.saveSnapshot(describeMcpAction(toolName, params.arguments), 'mcp', beforeSnapshot);
+            historyService.saveSnapshot(
+              describeMcpAction(toolName, params.arguments),
+              'mcp',
+              beforeSnapshot,
+            );
           } catch (err) {
             console.error('Failed to save MCP history snapshot:', err);
           }

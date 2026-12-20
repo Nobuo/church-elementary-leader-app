@@ -30,7 +30,13 @@ function makeMember(
 
 function makeSchedule(
   date: string,
-  opts: { isEvent?: boolean; isSplitClass?: boolean; eventNameJa?: string | null; eventNameEn?: string | null; leaderCount?: 3 | 4 } = {},
+  opts: {
+    isEvent?: boolean;
+    isSplitClass?: boolean;
+    eventNameJa?: string | null;
+    eventNameEn?: string | null;
+    leaderCount?: 3 | 4;
+  } = {},
 ): Schedule {
   return Schedule.reconstruct({
     id: createScheduleId(),
@@ -56,7 +62,9 @@ describe('formatCsv', () => {
 
   it('outputs correct headers (en)', () => {
     const csv = formatCsv([], [], new Map(), 'en');
-    expect(csv).toContain('Date,Event Day,Split Class,Group,Member 1,Member 1 Language,Member 2,Member 2 Language,Member 3,Member 3 Language');
+    expect(csv).toContain(
+      'Date,Event Day,Split Class,Group,Member 1,Member 1 Language,Member 2,Member 2 Language,Member 3,Member 3 Language',
+    );
   });
 
   it('outputs TRUE for event day with no name', () => {
@@ -64,7 +72,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01', { isEvent: true });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -76,7 +87,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01', { isEvent: true, eventNameJa: 'クリスマス会' });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'ja');
     const dataLine = csv.split('\n')[1];
@@ -88,7 +102,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01', { isEvent: true, eventNameEn: 'Christmas' });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -100,7 +117,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01', { isSplitClass: true });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -112,7 +132,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01');
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -124,7 +147,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01');
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     expect(csv).toContain('"Last, First"');
@@ -135,7 +161,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01');
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     expect(csv).toContain('"Nick ""The"" Name"');
@@ -147,7 +176,11 @@ describe('formatCsv', () => {
     const m3 = makeMember('Charlie');
     const schedule = makeSchedule('2026-03-01');
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id, m3.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2], [m3.id, m3]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+      [m3.id, m3],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -161,7 +194,10 @@ describe('formatCsv', () => {
     const m2 = makeMember('Bob');
     const schedule = makeSchedule('2026-03-01', { isSplitClass: true });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];
@@ -178,7 +214,12 @@ describe('formatCsv', () => {
     const m4 = makeMember('Diana');
     const schedule = makeSchedule('2026-03-01', { isEvent: true, leaderCount: 4 });
     const assignment = Assignment.create(schedule.id, 1, [m1.id, m2.id, m3.id, m4.id]);
-    const members = new Map<MemberId, Member>([[m1.id, m1], [m2.id, m2], [m3.id, m3], [m4.id, m4]]);
+    const members = new Map<MemberId, Member>([
+      [m1.id, m1],
+      [m2.id, m2],
+      [m3.id, m3],
+      [m4.id, m4],
+    ]);
 
     const csv = formatCsv([assignment], [schedule], members, 'en');
     const dataLine = csv.split('\n')[1];

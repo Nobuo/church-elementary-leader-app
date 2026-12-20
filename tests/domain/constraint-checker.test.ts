@@ -274,9 +274,7 @@ describe('constraint-checker', () => {
     it('no warning when expected is low and count = ceil(expected)', () => {
       // totalSlots 28、メンバー22名 → 期待値 ≈ 1.27
       // 回数2では発火しないはず（2 < max(1.91, 3.27) = 3.27）
-      const members = Array.from({ length: 22 }, (_, i) =>
-        makeMember({ name: `M${i}` }),
-      );
+      const members = Array.from({ length: 22 }, (_, i) => makeMember({ name: `M${i}` }));
       const counts = new Map<MemberId, number>();
       for (const m of members) counts.set(m.id, 1);
       // 6名の回数を2にする（合計 = 6*2 + 16*1 = 28枠が埋まる）
@@ -292,9 +290,7 @@ describe('constraint-checker', () => {
     it('warns when truly excessive at low expected', () => {
       // totalSlots 28、メンバー22名 → 期待値 ≈ 1.27
       // 回数4では発火するはず（4 > max(1.91, 3.27) = 3.27）
-      const members = Array.from({ length: 22 }, (_, i) =>
-        makeMember({ name: `M${i}` }),
-      );
+      const members = Array.from({ length: 22 }, (_, i) => makeMember({ name: `M${i}` }));
       const counts = new Map<MemberId, number>();
       for (const m of members) counts.set(m.id, 1);
       counts.set(members[0].id, 4);
@@ -305,9 +301,7 @@ describe('constraint-checker', () => {
     it('no too-few warning when expected is low', () => {
       // totalSlots 28、メンバー22名 → 期待値 ≈ 1.27
       // tooFewThreshold = min(0.64, -0.73) = -0.73 → 発火しない
-      const members = Array.from({ length: 22 }, (_, i) =>
-        makeMember({ name: `M${i}` }),
-      );
+      const members = Array.from({ length: 22 }, (_, i) => makeMember({ name: `M${i}` }));
       const counts = new Map<MemberId, number>();
       for (const m of members) counts.set(m.id, 2);
       counts.set(members[0].id, 1); // 期待値未満だが警告しないはず
@@ -319,9 +313,7 @@ describe('constraint-checker', () => {
     it('high expected still warns at 1.5x threshold', () => {
       // totalSlots 168、メンバー22名 → 期待値 ≈ 7.64
       // tooManyThreshold = max(11.45, 9.64) = 11.45 → 回数12で発火
-      const members = Array.from({ length: 22 }, (_, i) =>
-        makeMember({ name: `M${i}` }),
-      );
+      const members = Array.from({ length: 22 }, (_, i) => makeMember({ name: `M${i}` }));
       const counts = new Map<MemberId, number>();
       for (const m of members) counts.set(m.id, 7);
       counts.set(members[0].id, 12);
@@ -330,9 +322,7 @@ describe('constraint-checker', () => {
     });
 
     it('excludes excludeFromAutoAssign members from expected count and warnings', () => {
-      const autoMembers = Array.from({ length: 10 }, (_, i) =>
-        makeMember({ name: `Auto${i}` }),
-      );
+      const autoMembers = Array.from({ length: 10 }, (_, i) => makeMember({ name: `Auto${i}` }));
       const manualMembers = Array.from({ length: 5 }, (_, i) =>
         makeMember({ name: `Manual${i}`, excludeFromAutoAssign: true }),
       );

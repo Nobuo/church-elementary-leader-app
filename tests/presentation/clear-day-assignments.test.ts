@@ -43,12 +43,7 @@ describe('clear day assignments logic', () => {
     const schedule = scheduleResult.value;
 
     const deleteFn = vi.fn();
-    const result = clearDayAssignments(
-      '2026-03-15',
-      '2026-03-15',
-      () => schedule,
-      deleteFn,
-    );
+    const result = clearDayAssignments('2026-03-15', '2026-03-15', () => schedule, deleteFn);
     expect(result).toEqual({ success: true });
     expect(deleteFn).toHaveBeenCalledWith(schedule.id);
   });
@@ -59,12 +54,7 @@ describe('clear day assignments logic', () => {
     const schedule = scheduleResult.value;
 
     const deleteFn = vi.fn();
-    const result = clearDayAssignments(
-      '2026-03-22',
-      '2026-03-15',
-      () => schedule,
-      deleteFn,
-    );
+    const result = clearDayAssignments('2026-03-22', '2026-03-15', () => schedule, deleteFn);
     expect(result).toEqual({ success: true });
     expect(deleteFn).toHaveBeenCalledWith(schedule.id);
   });

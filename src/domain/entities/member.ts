@@ -20,7 +20,10 @@ export interface MemberProps {
   readonly excludeFromAutoAssign: boolean;
 }
 
-export type CreateMemberInput = Omit<MemberProps, 'id' | 'isActive' | 'notes' | 'excludeFromAutoAssign'> & {
+export type CreateMemberInput = Omit<
+  MemberProps,
+  'id' | 'isActive' | 'notes' | 'excludeFromAutoAssign'
+> & {
   readonly notes?: string;
   readonly excludeFromAutoAssign?: boolean;
 };
@@ -83,7 +86,9 @@ export class Member {
   }
 
   static reconstruct(
-    props: Omit<MemberProps, 'excludeFromAutoAssign'> & { readonly excludeFromAutoAssign?: boolean },
+    props: Omit<MemberProps, 'excludeFromAutoAssign'> & {
+      readonly excludeFromAutoAssign?: boolean;
+    },
   ): Member {
     return new Member({
       ...props,

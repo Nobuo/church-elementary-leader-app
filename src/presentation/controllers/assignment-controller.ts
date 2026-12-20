@@ -33,8 +33,14 @@ export function createAssignmentController(
       res.status(400).json({ error: 'year and month are required' });
       return;
     }
-    if (!isValidYear(year)) { res.status(400).json({ error: 'year must be between 2000 and 2100' }); return; }
-    if (!isValidMonth(month)) { res.status(400).json({ error: 'month must be between 1 and 12' }); return; }
+    if (!isValidYear(year)) {
+      res.status(400).json({ error: 'year must be between 2000 and 2100' });
+      return;
+    }
+    if (!isValidMonth(month)) {
+      res.status(400).json({ error: 'month must be between 1 and 12' });
+      return;
+    }
     res.json(getAssignmentsForMonth(year, month, memberRepo, scheduleRepo, assignmentRepo));
   });
 
@@ -44,9 +50,21 @@ export function createAssignmentController(
       res.status(400).json({ error: 'year and month are required' });
       return;
     }
-    if (!isValidYear(year)) { res.status(400).json({ error: 'year must be between 2000 and 2100' }); return; }
-    if (!isValidMonth(month)) { res.status(400).json({ error: 'month must be between 1 and 12' }); return; }
-    const result = generateMonthlyAssignments(year, month, memberRepo, scheduleRepo, assignmentRepo);
+    if (!isValidYear(year)) {
+      res.status(400).json({ error: 'year must be between 2000 and 2100' });
+      return;
+    }
+    if (!isValidMonth(month)) {
+      res.status(400).json({ error: 'month must be between 1 and 12' });
+      return;
+    }
+    const result = generateMonthlyAssignments(
+      year,
+      month,
+      memberRepo,
+      scheduleRepo,
+      assignmentRepo,
+    );
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -56,7 +74,14 @@ export function createAssignmentController(
 
   router.put('/:id/adjust', (req: Request, res: Response) => {
     const { oldMemberId, newMemberId } = req.body;
-    const result = adjustAssignment(String(req.params.id), oldMemberId, newMemberId, assignmentRepo, memberRepo, scheduleRepo);
+    const result = adjustAssignment(
+      String(req.params.id),
+      oldMemberId,
+      newMemberId,
+      assignmentRepo,
+      memberRepo,
+      scheduleRepo,
+    );
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -70,7 +95,13 @@ export function createAssignmentController(
       res.status(400).json({ error: 'memberId is required' });
       return;
     }
-    const result = unassignMember(String(req.params.id), memberId, assignmentRepo, memberRepo, scheduleRepo);
+    const result = unassignMember(
+      String(req.params.id),
+      memberId,
+      assignmentRepo,
+      memberRepo,
+      scheduleRepo,
+    );
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -84,7 +115,13 @@ export function createAssignmentController(
       res.status(400).json({ error: 'memberId is required' });
       return;
     }
-    const result = assignToVacantSlot(String(req.params.id), memberId, assignmentRepo, memberRepo, scheduleRepo);
+    const result = assignToVacantSlot(
+      String(req.params.id),
+      memberId,
+      assignmentRepo,
+      memberRepo,
+      scheduleRepo,
+    );
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -122,8 +159,14 @@ export function createAssignmentController(
       res.status(400).json({ error: 'year and month are required' });
       return;
     }
-    if (!isValidYear(year)) { res.status(400).json({ error: 'year must be between 2000 and 2100' }); return; }
-    if (!isValidMonth(month)) { res.status(400).json({ error: 'month must be between 1 and 12' }); return; }
+    if (!isValidYear(year)) {
+      res.status(400).json({ error: 'year must be between 2000 and 2100' });
+      return;
+    }
+    if (!isValidMonth(month)) {
+      res.status(400).json({ error: 'month must be between 1 and 12' });
+      return;
+    }
     const now = new Date();
     if (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth() + 1)) {
       res.status(400).json({ error: 'Cannot clear current or past month assignments' });
@@ -139,7 +182,10 @@ export function createAssignmentController(
       res.status(400).json({ error: 'date is required' });
       return;
     }
-    if (!isValidDateString(date)) { res.status(400).json({ error: 'Invalid date format' }); return; }
+    if (!isValidDateString(date)) {
+      res.status(400).json({ error: 'Invalid date format' });
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     if (date < today) {
       res.status(400).json({ error: 'Cannot clear past assignments' });
@@ -164,7 +210,10 @@ export function createAssignmentController(
       res.status(400).json({ error: 'date is required' });
       return;
     }
-    if (!isValidDateString(date)) { res.status(400).json({ error: 'Invalid date format' }); return; }
+    if (!isValidDateString(date)) {
+      res.status(400).json({ error: 'Invalid date format' });
+      return;
+    }
 
     const partnerIds = partnerId ? partnerId.split(',').filter(Boolean) : [];
     const candidates = getAssignmentCandidates(
@@ -183,7 +232,10 @@ export function createAssignmentController(
       res.status(400).json({ error: 'fiscalYear is required' });
       return;
     }
-    if (!isValidYear(fiscalYear)) { res.status(400).json({ error: 'fiscalYear must be between 2000 and 2100' }); return; }
+    if (!isValidYear(fiscalYear)) {
+      res.status(400).json({ error: 'fiscalYear must be between 2000 and 2100' });
+      return;
+    }
     res.json(getAssignmentCounts(fiscalYear, memberRepo, assignmentRepo, scheduleRepo));
   });
 
@@ -195,8 +247,14 @@ export function createAssignmentController(
       res.status(400).json({ error: 'year and month are required' });
       return;
     }
-    if (!isValidYear(year)) { res.status(400).json({ error: 'year must be between 2000 and 2100' }); return; }
-    if (!isValidMonth(month)) { res.status(400).json({ error: 'month must be between 1 and 12' }); return; }
+    if (!isValidYear(year)) {
+      res.status(400).json({ error: 'year must be between 2000 and 2100' });
+      return;
+    }
+    if (!isValidMonth(month)) {
+      res.status(400).json({ error: 'month must be between 1 and 12' });
+      return;
+    }
 
     const schedules = scheduleRepo.findByMonth(year, month);
     const scheduleIds = schedules.map((s) => s.id);
@@ -219,8 +277,14 @@ export function createAssignmentController(
       res.status(400).json({ error: 'year and month are required' });
       return;
     }
-    if (!isValidYear(year)) { res.status(400).json({ error: 'year must be between 2000 and 2100' }); return; }
-    if (!isValidMonth(month)) { res.status(400).json({ error: 'month must be between 1 and 12' }); return; }
+    if (!isValidYear(year)) {
+      res.status(400).json({ error: 'year must be between 2000 and 2100' });
+      return;
+    }
+    if (!isValidMonth(month)) {
+      res.status(400).json({ error: 'month must be between 1 and 12' });
+      return;
+    }
 
     const schedules = scheduleRepo.findByMonth(year, month);
     const scheduleIds = schedules.map((s) => s.id);

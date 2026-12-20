@@ -20,11 +20,7 @@ export class Assignment {
     this.memberIds = props.memberIds;
   }
 
-  static create(
-    scheduleId: ScheduleId,
-    groupNumber: 1 | 2,
-    memberIds: MemberId[],
-  ): Assignment {
+  static create(scheduleId: ScheduleId, groupNumber: 1 | 2, memberIds: MemberId[]): Assignment {
     if (memberIds.length < 2 || memberIds.length > 4) {
       throw new Error('Assignment requires 2 to 4 members');
     }
@@ -93,9 +89,7 @@ export class Assignment {
     if (!this.memberIds.includes(oldMemberId)) {
       throw new Error(`Member ${oldMemberId} is not in this assignment`);
     }
-    const newMemberIds = this.memberIds.map((id) =>
-      id === oldMemberId ? newMemberId : id,
-    );
+    const newMemberIds = this.memberIds.map((id) => (id === oldMemberId ? newMemberId : id));
 
     return new Assignment({
       id: this.id,

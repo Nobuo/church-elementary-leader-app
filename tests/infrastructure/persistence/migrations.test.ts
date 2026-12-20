@@ -22,7 +22,9 @@ function getAppliedVersions(db: AppDatabase): number[] {
 
 function getTableNames(db: AppDatabase): string[] {
   return db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    )
     .all()
     .map((row) => (row as { name: string }).name);
 }
@@ -105,25 +107,33 @@ describe('Migration up/down roundtrip', () => {
 
     // マイグレーション006後は ANY が受け入れられるはず
     db.prepare(
-      "INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)",
+      'INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)',
     ).run('m-any', 'AnyHelper', 'FEMALE', 'BOTH', 'ANY', 'HELPER');
-    const found = db.prepare("SELECT * FROM members WHERE id = 'm-any'").get() as Record<string, unknown>;
+    const found = db.prepare("SELECT * FROM members WHERE id = 'm-any'").get() as Record<
+      string,
+      unknown
+    >;
     expect(found.grade_group).toBe('ANY');
 
     // 006をロールバックすると ANY メンバーは削除される
     rollbackMigrations(db, 5);
     expect(() =>
-      db.prepare(
-        "INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)",
-      ).run('m-any2', 'AnyHelper2', 'FEMALE', 'BOTH', 'ANY', 'HELPER'),
+      db
+        .prepare(
+          'INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run('m-any2', 'AnyHelper2', 'FEMALE', 'BOTH', 'ANY', 'HELPER'),
     ).toThrow();
 
     // 再適用する
     runMigrations(db);
     db.prepare(
-      "INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)",
+      'INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)',
     ).run('m-any3', 'AnyHelper3', 'FEMALE', 'BOTH', 'ANY', 'HELPER');
-    const found2 = db.prepare("SELECT * FROM members WHERE id = 'm-any3'").get() as Record<string, unknown>;
+    const found2 = db.prepare("SELECT * FROM members WHERE id = 'm-any3'").get() as Record<
+      string,
+      unknown
+    >;
     expect(found2.grade_group).toBe('ANY');
   });
 
@@ -187,25 +197,31 @@ describe('Migration up/down roundtrip', () => {
 
     // テストデータを挿入する
     db.prepare(
-      "INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)",
+      'INSERT INTO members (id, name, gender, language, grade_group, member_type) VALUES (?, ?, ?, ?, ?, ?)',
     ).run('m1', 'Test', 'MALE', 'JAPANESE', 'UPPER', 'PARENT_SINGLE');
     db.prepare(
-      "INSERT INTO schedules (id, date, is_excluded, year, is_event, is_split_class) VALUES (?, ?, ?, ?, ?, ?)",
+      'INSERT INTO schedules (id, date, is_excluded, year, is_event, is_split_class) VALUES (?, ?, ?, ?, ?, ?)',
     ).run('s1', '2026-04-05', 0, 2026, 1, 1);
     db.prepare(
-      "INSERT INTO assignments (id, schedule_id, group_number, member_id_1, member_id_2) VALUES (?, ?, ?, ?, ?)",
+      'INSERT INTO assignments (id, schedule_id, group_number, member_id_1, member_id_2) VALUES (?, ?, ?, ?, ?)',
     ).run('a1', 's1', 1, 'm1', 'm1');
 
     // 005をロールバックする（is_split_class を削除）
     rollbackMigrations(db, 4);
     expect(getColumnNames(db, 'schedules')).not.toContain('is_split_class');
-    const row4 = db.prepare("SELECT * FROM schedules WHERE id = 's1'").get() as Record<string, unknown>;
+    const row4 = db.prepare("SELECT * FROM schedules WHERE id = 's1'").get() as Record<
+      string,
+      unknown
+    >;
     expect(row4.is_event).toBe(1);
 
     // 004をロールバックする（is_event を削除）
     rollbackMigrations(db, 3);
     expect(getColumnNames(db, 'schedules')).not.toContain('is_event');
-    const row3 = db.prepare("SELECT * FROM schedules WHERE id = 's1'").get() as Record<string, unknown>;
+    const row3 = db.prepare("SELECT * FROM schedules WHERE id = 's1'").get() as Record<
+      string,
+      unknown
+    >;
     expect(row3.date).toBe('2026-04-05');
 
     // すべて復元する

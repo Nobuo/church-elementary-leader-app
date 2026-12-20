@@ -5,8 +5,12 @@ describe('Full Workflow', () => {
   let t: TestApp;
   const testYear = new Date().getFullYear() + 1;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   it('6.1-6.14 complete workflow: register → schedule → assign → adjust → export', async () => {
     // 6.1 10名のメンバーを登録
@@ -18,15 +22,18 @@ describe('Full Workflow', () => {
 
     // 6.2 配偶者リンクを登録
     const husband = members[0];
-    const wifeRes = await t.request.post('/api/members').send({
-      name: '配偶者テスト',
-      gender: 'FEMALE',
-      language: 'ENGLISH',
-      gradeGroup: 'LOWER',
-      memberType: 'PARENT_COUPLE',
-      sameGenderOnly: false,
-      spouseId: husband.id,
-    }).expect(201);
+    const wifeRes = await t.request
+      .post('/api/members')
+      .send({
+        name: '配偶者テスト',
+        gender: 'FEMALE',
+        language: 'ENGLISH',
+        gradeGroup: 'LOWER',
+        memberType: 'PARENT_COUPLE',
+        sameGenderOnly: false,
+        spouseId: husband.id,
+      })
+      .expect(201);
 
     const husbandCheck = await t.request.get('/api/members?activeOnly=false').expect(200);
     const h = husbandCheck.body.find((m: { id: string }) => m.id === husband.id);
@@ -44,9 +51,15 @@ describe('Full Workflow', () => {
     await t.request.post(`/api/schedules/${schedules.body[0].id}/toggle-exclusion`).expect(200);
     await t.request.post(`/api/schedules/${schedules.body[1].id}/toggle-event`).expect(200);
 
-    const updatedSchedules = await t.request.get(`/api/schedules?year=${testYear}&month=4`).expect(200);
-    expect(updatedSchedules.body.find((s: { id: string }) => s.id === schedules.body[0].id).isExcluded).toBe(true);
-    expect(updatedSchedules.body.find((s: { id: string }) => s.id === schedules.body[1].id).isEvent).toBe(true);
+    const updatedSchedules = await t.request
+      .get(`/api/schedules?year=${testYear}&month=4`)
+      .expect(200);
+    expect(
+      updatedSchedules.body.find((s: { id: string }) => s.id === schedules.body[0].id).isExcluded,
+    ).toBe(true);
+    expect(
+      updatedSchedules.body.find((s: { id: string }) => s.id === schedules.body[1].id).isEvent,
+    ).toBe(true);
 
     // 2グループ動作にするため、全スケジュールを分級日に切り替える
     for (const s of schedules.body) {
@@ -59,7 +72,9 @@ describe('Full Workflow', () => {
       .send({ year: testYear, month: 4 })
       .expect(200);
 
-    const activeDates = schedules.body.filter((s: { id: string }) => s.id !== schedules.body[0].id).length;
+    const activeDates = schedules.body.filter(
+      (s: { id: string }) => s.id !== schedules.body[0].id,
+    ).length;
     expect(gen.body.assignments.length).toBe(activeDates * 2);
 
     const assignmentDates = gen.body.assignments.map((a: { date: string }) => a.date);
@@ -74,14 +89,16 @@ describe('Full Workflow', () => {
     // 6.8 メンバー置き換え
     const firstAssignment = gen.body.assignments[0];
     const assignedIds = new Set(firstAssignment.members.map((m: { id: string }) => m.id));
-    const replacement = members.find(m => !assignedIds.has(m.id));
+    const replacement = members.find((m) => !assignedIds.has(m.id));
     if (replacement) {
       const adjustRes = await t.request
         .put(`/api/assignments/${firstAssignment.id}/adjust`)
         .send({ oldMemberId: firstAssignment.members[0].id, newMemberId: replacement.id })
         .expect(200);
 
-      expect(adjustRes.body.assignment.members.some((m: { id: string }) => m.id === replacement.id)).toBe(true);
+      expect(
+        adjustRes.body.assignment.members.some((m: { id: string }) => m.id === replacement.id),
+      ).toBe(true);
 
       // 6.9 制約違反に messageKey がある
       for (const v of adjustRes.body.violations) {
@@ -90,15 +107,21 @@ describe('Full Workflow', () => {
     }
 
     // 6.10 割り当て回数
-    const counts = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
+    const counts = await t.request
+      .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+      .expect(200);
     expect(counts.body.summary).toHaveProperty('max');
     expect(counts.body.summary).toHaveProperty('min');
     expect(counts.body.summary).toHaveProperty('average');
     expect(counts.body.members.length).toBeGreaterThan(0);
 
     // 6.11 未来日の割り当てをクリア
-    const assignments = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
-    const lastDate = [...new Set(assignments.body.map((a: { date: string }) => a.date))].sort().pop() as string;
+    const assignments = await t.request
+      .get(`/api/assignments?year=${testYear}&month=4`)
+      .expect(200);
+    const lastDate = [...new Set(assignments.body.map((a: { date: string }) => a.date))]
+      .sort()
+      .pop() as string;
     await t.request.delete(`/api/assignments/by-date?date=${lastDate}`).expect(200);
 
     const afterClear = await t.request.get(`/api/assignments?year=${testYear}&month=4`).expect(200);
@@ -107,12 +130,16 @@ describe('Full Workflow', () => {
     expect(afterClear.body.length).toBeLessThan(assignments.body.length);
 
     // 6.12 CSV出力（日本語）
-    const csv = await t.request.get(`/api/assignments/export/csv?year=${testYear}&month=4&lang=ja`).expect(200);
+    const csv = await t.request
+      .get(`/api/assignments/export/csv?year=${testYear}&month=4&lang=ja`)
+      .expect(200);
     expect(csv.text).toContain('\uFEFF');
     expect(csv.text).toContain('日付');
 
     // 6.13 LINE出力（英語）
-    const line = await t.request.get(`/api/assignments/export/line?year=${testYear}&month=4&lang=en`).expect(200);
+    const line = await t.request
+      .get(`/api/assignments/export/line?year=${testYear}&month=4&lang=en`)
+      .expect(200);
     expect(line.body.text).toContain('Leader Schedule');
     expect(line.body.text).toContain('If any helper');
 

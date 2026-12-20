@@ -105,7 +105,8 @@ export const en = {
     monthlyDuplicateNamed: '{name} is already assigned this month',
     spousesPaired: 'Spouses {name1} and {name2} paired together',
     sameGenderViolated: 'Same-gender constraint violated for {name1} or {name2}',
-    classLanguageCoverage: 'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
+    classLanguageCoverage:
+      'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
     helperOnEventDay: 'HELPER members cannot be assigned on event days',
     gradeGroupMismatch: '{name} is registered as {registered} but assigned to {assigned} slot',
     tooMany: 'too many',

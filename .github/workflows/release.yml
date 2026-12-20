@@ -36,6 +36,7 @@ jobs:
       - run: pnpm audit --audit-level=high
       - run: pnpm run typecheck
       - run: pnpm run lint
+      - run: pnpm run format:check
       - run: pnpm run test
 
   build:

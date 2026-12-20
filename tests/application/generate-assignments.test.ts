@@ -32,7 +32,10 @@ function makeMember(
   return result.value;
 }
 
-function makeSchedule(date: string, overrides: Partial<{ isExcluded: boolean; isEvent: boolean; isSplitClass: boolean }> = {}): Schedule {
+function makeSchedule(
+  date: string,
+  overrides: Partial<{ isExcluded: boolean; isEvent: boolean; isSplitClass: boolean }> = {},
+): Schedule {
   const result = Schedule.create(date);
   if (!result.ok) throw new Error(`Failed to create schedule ${date}`);
   let schedule = result.value;
@@ -57,10 +60,13 @@ function createRepos(
   };
 
   const assignmentRepo: AssignmentRepository = {
-    save: (a: Assignment) => { savedAssignments.push(a); },
+    save: (a: Assignment) => {
+      savedAssignments.push(a);
+    },
     findById: (id: AssignmentId) => savedAssignments.find((a) => a.id === id) ?? null,
     findByScheduleId: (sid: ScheduleId) => savedAssignments.filter((a) => a.scheduleId === sid),
-    findByScheduleIds: (sids: ScheduleId[]) => savedAssignments.filter((a) => sids.includes(a.scheduleId)),
+    findByScheduleIds: (sids: ScheduleId[]) =>
+      savedAssignments.filter((a) => sids.includes(a.scheduleId)),
     findByMemberAndFiscalYear: () => [],
     countByMember: () => 0,
     countAllByFiscalYear: () => new Map(),
@@ -94,13 +100,29 @@ function createRepos(
 function makeMembers(): Member[] {
   return [
     makeMember('A', { gender: Gender.MALE, language: Language.BOTH, gradeGroup: GradeGroup.UPPER }),
-    makeMember('B', { gender: Gender.FEMALE, language: Language.BOTH, gradeGroup: GradeGroup.UPPER }),
+    makeMember('B', {
+      gender: Gender.FEMALE,
+      language: Language.BOTH,
+      gradeGroup: GradeGroup.UPPER,
+    }),
     makeMember('C', { gender: Gender.MALE, language: Language.BOTH, gradeGroup: GradeGroup.UPPER }),
-    makeMember('D', { gender: Gender.FEMALE, language: Language.BOTH, gradeGroup: GradeGroup.UPPER }),
+    makeMember('D', {
+      gender: Gender.FEMALE,
+      language: Language.BOTH,
+      gradeGroup: GradeGroup.UPPER,
+    }),
     makeMember('E', { gender: Gender.MALE, language: Language.BOTH, gradeGroup: GradeGroup.LOWER }),
-    makeMember('F', { gender: Gender.FEMALE, language: Language.BOTH, gradeGroup: GradeGroup.LOWER }),
+    makeMember('F', {
+      gender: Gender.FEMALE,
+      language: Language.BOTH,
+      gradeGroup: GradeGroup.LOWER,
+    }),
     makeMember('G', { gender: Gender.MALE, language: Language.BOTH, gradeGroup: GradeGroup.LOWER }),
-    makeMember('H', { gender: Gender.FEMALE, language: Language.BOTH, gradeGroup: GradeGroup.LOWER }),
+    makeMember('H', {
+      gender: Gender.FEMALE,
+      language: Language.BOTH,
+      gradeGroup: GradeGroup.LOWER,
+    }),
   ];
 }
 
@@ -150,14 +172,8 @@ describe('generateMonthlyAssignments', () => {
     });
 
     it('includes months with existing assignments in totalSundays', () => {
-      const aprilSchedules = [
-        makeSchedule('2026-04-05'),
-        makeSchedule('2026-04-12'),
-      ];
-      const maySchedules = [
-        makeSchedule('2026-05-03'),
-        makeSchedule('2026-05-10'),
-      ];
+      const aprilSchedules = [makeSchedule('2026-04-05'), makeSchedule('2026-04-12')];
+      const maySchedules = [makeSchedule('2026-05-03'), makeSchedule('2026-05-10')];
 
       const allSchedules = [...aprilSchedules, ...maySchedules];
       const members = makeMembers();
@@ -170,7 +186,11 @@ describe('generateMonthlyAssignments', () => {
         Assignment.create(maySchedules[1].id, 2, [members[6].id, members[7].id]),
       ];
 
-      const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(members, allSchedules, existingAssignments);
+      const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
+        members,
+        allSchedules,
+        existingAssignments,
+      );
 
       const result = generateMonthlyAssignments(2026, 4, memberRepo, scheduleRepo, assignmentRepo);
       expect(result.ok).toBe(true);
@@ -233,7 +253,9 @@ describe('generateMonthlyAssignments', () => {
       ];
 
       const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
-        members, aprilSchedules, confirmedAssignments,
+        members,
+        aprilSchedules,
+        confirmedAssignments,
       );
 
       const result = generateMonthlyAssignments(2026, 4, memberRepo, scheduleRepo, assignmentRepo);
@@ -269,7 +291,9 @@ describe('generateMonthlyAssignments', () => {
       ];
 
       const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
-        members, aprilSchedules, allAssigned,
+        members,
+        aprilSchedules,
+        allAssigned,
       );
 
       const result = generateMonthlyAssignments(2026, 4, memberRepo, scheduleRepo, assignmentRepo);
@@ -296,7 +320,9 @@ describe('generateMonthlyAssignments', () => {
       ];
 
       const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
-        members, aprilSchedules, confirmedAssignments,
+        members,
+        aprilSchedules,
+        confirmedAssignments,
       );
 
       const result = generateMonthlyAssignments(2026, 4, memberRepo, scheduleRepo, assignmentRepo);
@@ -320,9 +346,7 @@ describe('generateMonthlyAssignments', () => {
       ];
       const members = makeMembers();
 
-      const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
-        members, aprilSchedules, [],
-      );
+      const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(members, aprilSchedules, []);
 
       const result = generateMonthlyAssignments(2026, 4, memberRepo, scheduleRepo, assignmentRepo);
       expect(result.ok).toBe(true);

@@ -154,9 +154,11 @@ const MESSAGES = {
     'violations.monthlyDuplicateNamed': '{name}は当月に既に割り当てられています',
     'violations.spousesPaired': '{name1}と{name2}（配偶者）が同じグループです',
     'violations.sameGenderViolated': '{name1}または{name2}の同性ペア制約に違反しています',
-    'violations.classLanguageCoverage': '分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）',
+    'violations.classLanguageCoverage':
+      '分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）',
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
-    'violations.gradeGroupMismatch': '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
+    'violations.gradeGroupMismatch':
+      '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
     'violations.tooMany': '多すぎ',
     'violations.tooFew': '少なすぎ',
     upperShort: '高',
@@ -167,11 +169,14 @@ const MESSAGES = {
     eventNamePlaceholderEn: 'Event Name(EN)',
     historyBtn: '履歴',
     historyTitle: '操作履歴・版を戻す',
-    historyDesc: '変更直前の状態が自動保存されています（最新100件）。復元時も現在の状態が自動バックアップされます。',
+    historyDesc:
+      '変更直前の状態が自動保存されています（最新100件）。復元時も現在の状態が自動バックアップされます。',
     historyEmpty: 'まだ操作履歴がありません。',
     historyRestore: 'この時点に戻す',
-    historyRestoreConfirm: '版 #{id}（{action}）の時点に戻しますか？現在の状態は自動でバックアップされます。',
-    historyRestored: '版 #{id} の時点に復元しました（直前の状態は #{backupId} にバックアップされました）。',
+    historyRestoreConfirm:
+      '版 #{id}（{action}）の時点に戻しますか？現在の状態は自動でバックアップされます。',
+    historyRestored:
+      '版 #{id} の時点に復元しました（直前の状態は #{backupId} にバックアップされました）。',
     savedToast: '保存しました',
     updatedToast: '更新しました',
     clearedToast: 'クリアしました',
@@ -234,7 +239,8 @@ const MESSAGES = {
     scheduleViewYear: 'Fiscal Year View',
     generateSchedule: 'Generate Schedule',
     generateFiscalYearSchedule: 'Generate Fiscal Year',
-    fiscalYearGenerationResult: 'Generated fiscal year schedules. New: {created}, existing: {existing}.',
+    fiscalYearGenerationResult:
+      'Generated fiscal year schedules. New: {created}, existing: {existing}.',
     fiscalYearEmpty: 'No schedules yet for this fiscal year.',
     fiscalMonthEmpty: 'No schedules yet for this month.',
     monthScheduleEmpty: 'No schedules generated for this month yet.',
@@ -327,14 +333,17 @@ const MESSAGES = {
     'violations.minInterval': 'Member was assigned within the last 2 weeks',
     'violations.excessiveCount': '{name}: {count} assignments (expected ~{expected}, {direction})',
     'violations.notEnoughMembers': 'Not enough members for {date}: {upper} upper, {lower} lower',
-    'violations.notEnoughMembersCombined': 'Not enough members for combined day {date} ({count} available)',
+    'violations.notEnoughMembersCombined':
+      'Not enough members for combined day {date} ({count} available)',
     'violations.cannotFormGroup': 'Could not form group {group} for {date}',
     'violations.monthlyDuplicateNamed': '{name} is already assigned this month',
     'violations.spousesPaired': 'Spouses {name1} and {name2} paired together',
     'violations.sameGenderViolated': 'Same-gender constraint violated for {name1} or {name2}',
-    'violations.classLanguageCoverage': 'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
+    'violations.classLanguageCoverage':
+      'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
-    'violations.gradeGroupMismatch': '{name} is registered as {registered} but assigned to {assigned} slot',
+    'violations.gradeGroupMismatch':
+      '{name} is registered as {registered} but assigned to {assigned} slot',
     'violations.tooMany': 'too many',
     'violations.tooFew': 'too few',
     upperShort: 'U',
@@ -345,10 +354,12 @@ const MESSAGES = {
     eventNamePlaceholderEn: 'Event Name (EN)',
     historyBtn: 'History',
     historyTitle: 'Version History & Restore',
-    historyDesc: 'States before each change are auto-saved (up to 100 versions). Current state is also backed up before restoring.',
+    historyDesc:
+      'States before each change are auto-saved (up to 100 versions). Current state is also backed up before restoring.',
     historyEmpty: 'No history snapshots yet.',
     historyRestore: 'Restore',
-    historyRestoreConfirm: 'Restore to version #{id} ({action})? Your current state will be backed up automatically.',
+    historyRestoreConfirm:
+      'Restore to version #{id} ({action})? Your current state will be backed up automatically.',
     historyRestored: 'Restored to version #{id} (previous state backed up as #{backupId}).',
     savedToast: 'Saved',
     updatedToast: 'Updated',

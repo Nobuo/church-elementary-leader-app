@@ -43,14 +43,46 @@ describe('generateAssignments', () => {
   describe('split-class day (2 groups × 2 members)', () => {
     it('generates assignments for a month with enough members', () => {
       const members = [
-        makeMember('Upper-JP-M-1', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('Upper-EN-F-1', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, gender: Gender.FEMALE }),
-        makeMember('Upper-JP-M-2', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('Upper-EN-F-2', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, gender: Gender.FEMALE }),
-        makeMember('Lower-JP-M-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('Lower-EN-F-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH, gender: Gender.FEMALE }),
-        makeMember('Lower-JP-M-2', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('Lower-EN-F-2', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH, gender: Gender.FEMALE }),
+        makeMember('Upper-JP-M-1', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('Upper-EN-F-1', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          gender: Gender.FEMALE,
+        }),
+        makeMember('Upper-JP-M-2', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('Upper-EN-F-2', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          gender: Gender.FEMALE,
+        }),
+        makeMember('Lower-JP-M-1', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('Lower-EN-F-1', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.ENGLISH,
+          gender: Gender.FEMALE,
+        }),
+        makeMember('Lower-JP-M-2', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('Lower-EN-F-2', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.ENGLISH,
+          gender: Gender.FEMALE,
+        }),
       ];
 
       const schedules = [makeSplitSchedule('2026-04-05'), makeSplitSchedule('2026-04-12')];
@@ -309,9 +341,22 @@ describe('generateAssignments', () => {
     it('合同日: sameGenderOnly女性が女性多数派グループに配置される', () => {
       // 女性（SGO）+ 男性 + 女性 = 女性2:男性1 → 女性が多数派なのでOK
       const members = [
-        makeMember('M1-F-SGO', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH, gender: Gender.FEMALE, sameGenderOnly: true }),
-        makeMember('M2-M', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('M3-F', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH, gender: Gender.FEMALE }),
+        makeMember('M1-F-SGO', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.BOTH,
+          gender: Gender.FEMALE,
+          sameGenderOnly: true,
+        }),
+        makeMember('M2-M', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('M3-F', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.ENGLISH,
+          gender: Gender.FEMALE,
+        }),
       ];
 
       const schedule = makeSchedule('2026-04-05');
@@ -327,10 +372,27 @@ describe('generateAssignments', () => {
       // メンバー4名: 女性（SGO）、男性、男性、女性（BOTH）
       // 最適な3人組では、女性（SGO）を男性2名と一緒にしないはず
       const members = [
-        makeMember('F-SGO', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH, gender: Gender.FEMALE, sameGenderOnly: true }),
-        makeMember('M1', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, gender: Gender.MALE }),
-        makeMember('M2', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH, gender: Gender.MALE }),
-        makeMember('F2', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH, gender: Gender.FEMALE }),
+        makeMember('F-SGO', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.BOTH,
+          gender: Gender.FEMALE,
+          sameGenderOnly: true,
+        }),
+        makeMember('M1', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          gender: Gender.MALE,
+        }),
+        makeMember('M2', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.ENGLISH,
+          gender: Gender.MALE,
+        }),
+        makeMember('F2', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.BOTH,
+          gender: Gender.FEMALE,
+        }),
       ];
 
       const schedule = makeSchedule('2026-04-05');
@@ -344,8 +406,8 @@ describe('generateAssignments', () => {
       const assigned = assignments[0].memberIds;
       if (assigned.includes(fSgo.id)) {
         // F-SGO が割り当てられる場合、少なくとも他の女性1名と同組である必要がある（多数派）
-        const femaleCount = assigned.filter((id) =>
-          members.find((m) => m.id === id)?.gender === Gender.FEMALE,
+        const femaleCount = assigned.filter(
+          (id) => members.find((m) => m.id === id)?.gender === Gender.FEMALE,
         ).length;
         expect(femaleCount).toBeGreaterThan(assigned.length / 2);
       }
@@ -440,11 +502,31 @@ describe('generateAssignments', () => {
 
     it('excludes HELPER members on event days (combined)', () => {
       const members = [
-        makeMember('M1-JP-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M2-EN-Helper', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.HELPER }),
-        makeMember('M3-EN-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M4-JP-Parent', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M5-BOTH-Parent', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH, memberType: MemberType.PARENT_SINGLE }),
+        makeMember('M1-JP-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M2-EN-Helper', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.HELPER,
+        }),
+        makeMember('M3-EN-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M4-JP-Parent', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M5-BOTH-Parent', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.BOTH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
       ];
 
       const schedule = makeSchedule('2026-04-05').toggleEvent();
@@ -453,7 +535,9 @@ describe('generateAssignments', () => {
 
       const { assignments } = generateAssignments([schedule], members, [], counts);
 
-      const helperIds = new Set(members.filter((m) => m.memberType === MemberType.HELPER).map((m) => m.id));
+      const helperIds = new Set(
+        members.filter((m) => m.memberType === MemberType.HELPER).map((m) => m.id),
+      );
       for (const a of assignments) {
         for (const mid of a.memberIds) {
           expect(helperIds.has(mid)).toBe(false);
@@ -495,7 +579,12 @@ describe('generateAssignments', () => {
       const counts = new Map<MemberId, number>();
       members.forEach((m) => counts.set(m.id, 0));
 
-      const { assignments } = generateAssignments([combinedSchedule, splitSchedule], members, [], counts);
+      const { assignments } = generateAssignments(
+        [combinedSchedule, splitSchedule],
+        members,
+        [],
+        counts,
+      );
 
       const combinedAssignments = assignments.filter((a) => a.scheduleId === combinedSchedule.id);
       const splitAssignments = assignments.filter((a) => a.scheduleId === splitSchedule.id);
@@ -541,10 +630,10 @@ describe('generateAssignments', () => {
       ];
 
       const schedules = [
-        makeSchedule('2026-04-05'),            // 合同日
-        makeSplitSchedule('2026-04-12'),        // 分級日
-        makeSplitSchedule('2026-04-19'),        // 分級日
-        makeSchedule('2026-04-26'),             // 合同日
+        makeSchedule('2026-04-05'), // 合同日
+        makeSplitSchedule('2026-04-12'), // 分級日
+        makeSplitSchedule('2026-04-19'), // 分級日
+        makeSchedule('2026-04-26'), // 合同日
       ];
 
       const counts = new Map<MemberId, number>();
@@ -554,7 +643,9 @@ describe('generateAssignments', () => {
 
       // UPPER の BOTH メンバーは、全グループを通じて各自最大1回まで割り当てられるはず
       const upperBothIds = new Set(
-        members.filter((m) => m.gradeGroup === GradeGroup.UPPER && m.language === Language.BOTH).map((m) => m.id),
+        members
+          .filter((m) => m.gradeGroup === GradeGroup.UPPER && m.language === Language.BOTH)
+          .map((m) => m.id),
       );
       const upperBothCounts = new Map<string, number>();
       for (const a of assignments) {
@@ -763,20 +854,33 @@ describe('generateAssignments', () => {
   describe('HELPER deferral (split-class)', () => {
     it('defers HELPER on subsequent days after already assigned (T1)', () => {
       const members = [
-        makeMember('U-JP-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-EN-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-JP-Parent2', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-EN-Helper', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.HELPER }),
+        makeMember('U-JP-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-EN-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-JP-Parent2', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-EN-Helper', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.HELPER,
+        }),
         makeMember('L-JP-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
         makeMember('L-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
         makeMember('L-JP-2', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
         makeMember('L-EN-2', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
       ];
 
-      const schedules = [
-        makeSplitSchedule('2026-04-05'),
-        makeSplitSchedule('2026-04-12'),
-      ];
+      const schedules = [makeSplitSchedule('2026-04-05'), makeSplitSchedule('2026-04-12')];
       const helperId = members.find((m) => m.name === 'U-EN-Helper')!.id;
       let helperBothDaysCount = 0;
       const runs = 50;
@@ -798,9 +902,21 @@ describe('generateAssignments', () => {
 
     it('selects HELPER when their count is sufficiently lower than parents (T2)', () => {
       const members = [
-        makeMember('U-JP-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-EN-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-EN-Helper', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.HELPER }),
+        makeMember('U-JP-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-EN-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-EN-Helper', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.HELPER,
+        }),
         makeMember('L-JP-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
         makeMember('L-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
       ];
@@ -828,9 +944,21 @@ describe('generateAssignments', () => {
 
     it('hard constraints are always respected despite helper deferral (T3)', () => {
       const members = [
-        makeMember('U-BOTH-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-JP-Parent', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('U-EN-Helper', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH, memberType: MemberType.HELPER }),
+        makeMember('U-BOTH-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.BOTH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-JP-Parent', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('U-EN-Helper', {
+          gradeGroup: GradeGroup.UPPER,
+          language: Language.ENGLISH,
+          memberType: MemberType.HELPER,
+        }),
         makeMember('L-BOTH-1', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH }),
         makeMember('L-JP-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
         makeMember('L-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
@@ -844,11 +972,11 @@ describe('generateAssignments', () => {
 
         for (const a of assignments) {
           const groupMembers = a.memberIds.map((mid) => members.find((m) => m.id === mid)!);
-          const hasJP = groupMembers.some((m) =>
-            m.language === Language.JAPANESE || m.language === Language.BOTH,
+          const hasJP = groupMembers.some(
+            (m) => m.language === Language.JAPANESE || m.language === Language.BOTH,
           );
-          const hasEN = groupMembers.some((m) =>
-            m.language === Language.ENGLISH || m.language === Language.BOTH,
+          const hasEN = groupMembers.some(
+            (m) => m.language === Language.ENGLISH || m.language === Language.BOTH,
           );
           expect(hasJP).toBe(true);
           expect(hasEN).toBe(true);
@@ -932,11 +1060,11 @@ describe('generateAssignments', () => {
 
         for (const a of assignments) {
           const groupMembers = a.memberIds.map((mid) => members.find((m) => m.id === mid)!);
-          const hasJP = groupMembers.some((m) =>
-            m.language === Language.JAPANESE || m.language === Language.BOTH,
+          const hasJP = groupMembers.some(
+            (m) => m.language === Language.JAPANESE || m.language === Language.BOTH,
           );
-          const hasEN = groupMembers.some((m) =>
-            m.language === Language.ENGLISH || m.language === Language.BOTH,
+          const hasEN = groupMembers.some(
+            (m) => m.language === Language.ENGLISH || m.language === Language.BOTH,
           );
           expect(hasJP).toBe(true);
           expect(hasEN).toBe(true);
@@ -1001,11 +1129,11 @@ describe('generateAssignments', () => {
 
         for (const a of assignments) {
           const groupMembers = a.memberIds.map((mid) => members.find((m) => m.id === mid)!);
-          const hasJP = groupMembers.some((m) =>
-            m.language === Language.JAPANESE || m.language === Language.BOTH,
+          const hasJP = groupMembers.some(
+            (m) => m.language === Language.JAPANESE || m.language === Language.BOTH,
           );
-          const hasEN = groupMembers.some((m) =>
-            m.language === Language.ENGLISH || m.language === Language.BOTH,
+          const hasEN = groupMembers.some(
+            (m) => m.language === Language.ENGLISH || m.language === Language.BOTH,
           );
           expect(hasJP).toBe(true);
           expect(hasEN).toBe(true);
@@ -1090,11 +1218,11 @@ describe('generateAssignments', () => {
 
         for (const a of assignments) {
           const groupMembers = a.memberIds.map((mid) => members.find((m) => m.id === mid)!);
-          const hasJP = groupMembers.some((m) =>
-            m.language === Language.JAPANESE || m.language === Language.BOTH,
+          const hasJP = groupMembers.some(
+            (m) => m.language === Language.JAPANESE || m.language === Language.BOTH,
           );
-          const hasEN = groupMembers.some((m) =>
-            m.language === Language.ENGLISH || m.language === Language.BOTH,
+          const hasEN = groupMembers.some(
+            (m) => m.language === Language.ENGLISH || m.language === Language.BOTH,
           );
           expect(hasJP).toBe(true);
           expect(hasEN).toBe(true);
@@ -1200,7 +1328,12 @@ describe('generateAssignments', () => {
       const counts = new Map<MemberId, number>();
       members.forEach((m) => counts.set(m.id, 0));
 
-      const { assignments } = generateAssignments([ebtSchedule, normalSchedule], members, [], counts);
+      const { assignments } = generateAssignments(
+        [ebtSchedule, normalSchedule],
+        members,
+        [],
+        counts,
+      );
 
       const ebtAssignments = assignments.filter((a) => a.scheduleId === ebtSchedule.id);
       const restrictedMember = members.find((m) => m.name === 'M5-EN-restricted')!;
@@ -1217,7 +1350,10 @@ describe('generateAssignments', () => {
         makeMember('M3-JP2', { language: Language.JAPANESE }),
         makeMember('M4-BOTH2', { language: Language.BOTH }),
         // この英語メンバーは両日とも参加できる
-        makeMember('M5-EN-flexible', { language: Language.ENGLISH, availableDates: [ebtDate, nonEbtDate] }),
+        makeMember('M5-EN-flexible', {
+          language: Language.ENGLISH,
+          availableDates: [ebtDate, nonEbtDate],
+        }),
       ];
 
       const ebtSchedule = makeEbtSchedule(ebtDate);
@@ -1225,7 +1361,12 @@ describe('generateAssignments', () => {
       const counts = new Map<MemberId, number>();
       members.forEach((m) => counts.set(m.id, 0));
 
-      const { assignments } = generateAssignments([ebtSchedule, normalSchedule], members, [], counts);
+      const { assignments } = generateAssignments(
+        [ebtSchedule, normalSchedule],
+        members,
+        [],
+        counts,
+      );
 
       const ebtAssignments = assignments.filter((a) => a.scheduleId === ebtSchedule.id);
       const flexibleMember = members.find((m) => m.name === 'M5-EN-flexible')!;
@@ -1235,12 +1376,27 @@ describe('generateAssignments', () => {
 
     it('EBT + event day excludes both ENGLISH and HELPER members', () => {
       const members = [
-        makeMember('M1-JP-Parent', { language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M2-EN-Parent', { language: Language.ENGLISH, memberType: MemberType.PARENT_SINGLE }),
+        makeMember('M1-JP-Parent', {
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M2-EN-Parent', {
+          language: Language.ENGLISH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
         makeMember('M3-BOTH-Helper', { language: Language.BOTH, memberType: MemberType.HELPER }),
-        makeMember('M4-BOTH-Parent', { language: Language.BOTH, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M5-JP-Parent2', { language: Language.JAPANESE, memberType: MemberType.PARENT_SINGLE }),
-        makeMember('M6-BOTH-Parent2', { language: Language.BOTH, memberType: MemberType.PARENT_SINGLE }),
+        makeMember('M4-BOTH-Parent', {
+          language: Language.BOTH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M5-JP-Parent2', {
+          language: Language.JAPANESE,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
+        makeMember('M6-BOTH-Parent2', {
+          language: Language.BOTH,
+          memberType: MemberType.PARENT_SINGLE,
+        }),
       ];
 
       const schedule = makeSchedule('2026-04-05').toggleEvent().toggleEbt();
@@ -1249,8 +1405,12 @@ describe('generateAssignments', () => {
 
       const { assignments } = generateAssignments([schedule], members, [], counts);
 
-      const englishIds = new Set(members.filter((m) => m.language === Language.ENGLISH).map((m) => m.id));
-      const helperIds = new Set(members.filter((m) => m.memberType === MemberType.HELPER).map((m) => m.id));
+      const englishIds = new Set(
+        members.filter((m) => m.language === Language.ENGLISH).map((m) => m.id),
+      );
+      const helperIds = new Set(
+        members.filter((m) => m.memberType === MemberType.HELPER).map((m) => m.id),
+      );
 
       for (const a of assignments) {
         for (const mid of a.memberIds) {
@@ -1318,9 +1478,7 @@ describe('generateAssignments', () => {
       expect(targetAssignedIds.includes(members[3].id)).toBe(true);
 
       // 他の2名は前週から連続（1週間しか空いていない）でアサインされるため、違反警告があるはず
-      const minIntervalViolations = violations.filter(
-        (v) => v.type === ViolationType.MIN_INTERVAL,
-      );
+      const minIntervalViolations = violations.filter((v) => v.type === ViolationType.MIN_INTERVAL);
       expect(minIntervalViolations.length).toBeGreaterThan(0);
     });
 
@@ -1354,9 +1512,7 @@ describe('generateAssignments', () => {
 
       expect(assignments.length).toBe(1);
       // 2週間空いているため、間隔制約違反（MIN_INTERVAL）は発生しないはず
-      const minIntervalViolations = violations.filter(
-        (v) => v.type === ViolationType.MIN_INTERVAL,
-      );
+      const minIntervalViolations = violations.filter((v) => v.type === ViolationType.MIN_INTERVAL);
       expect(minIntervalViolations.length).toBe(0);
     });
   });
@@ -1366,7 +1522,8 @@ describe('generateAssignments', () => {
       // 既存メンバー12名（年度累計5回）＋ 途中参加メンバー1名（年度累計0回）
       const existing = Array.from({ length: 12 }, (_, i) =>
         makeMember(`Existing-${i}`, {
-          language: i % 3 === 0 ? Language.BOTH : i % 3 === 1 ? Language.JAPANESE : Language.ENGLISH,
+          language:
+            i % 3 === 0 ? Language.BOTH : i % 3 === 1 ? Language.JAPANESE : Language.ENGLISH,
         }),
       );
       const lateJoiner = makeMember('LateJoiner', { language: Language.BOTH });
@@ -1482,13 +1639,10 @@ describe('generateAssignments', () => {
       counts.set(members[4].id, 4);
       counts.set(members[5].id, 4);
 
-      const { assignments } = generateAssignments(
-        [week3],
-        members,
-        [week1Assignment],
-        counts,
-        [week1, week3],
-      );
+      const { assignments } = generateAssignments([week3], members, [week1Assignment], counts, [
+        week1,
+        week3,
+      ]);
 
       expect(assignments).toHaveLength(1);
       expect(assignments[0].memberIds.sort()).toEqual(

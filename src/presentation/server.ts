@@ -12,7 +12,10 @@ import { createMemberController } from './controllers/member-controller.js';
 import { createScheduleController } from './controllers/schedule-controller.js';
 import { createAssignmentController } from './controllers/assignment-controller.js';
 import { createMcpController } from './controllers/mcp-controller.js';
-import { createHistoryController, createHistoryMiddleware } from './controllers/history-controller.js';
+import {
+  createHistoryController,
+  createHistoryMiddleware,
+} from './controllers/history-controller.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -66,7 +69,13 @@ export function createServer(
   if (options?.mcpAuthToken) {
     app.use(
       '/mcp',
-      createMcpController(memberRepo, scheduleRepo, assignmentRepo, options.mcpAuthToken, historyService),
+      createMcpController(
+        memberRepo,
+        scheduleRepo,
+        assignmentRepo,
+        options.mcpAuthToken,
+        historyService,
+      ),
     );
   }
 
@@ -74,7 +83,9 @@ export function createServer(
   if (process.env.NODE_ENV === 'test' && options?.db) {
     const db = options.db;
     app.delete('/api/test/reset', (_req, res) => {
-      db.exec('DELETE FROM assignments; DELETE FROM schedules; DELETE FROM members; DELETE FROM history_snapshots;');
+      db.exec(
+        'DELETE FROM assignments; DELETE FROM schedules; DELETE FROM members; DELETE FROM history_snapshots;',
+      );
       res.json({ success: true });
     });
   }

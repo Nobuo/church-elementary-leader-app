@@ -31,11 +31,7 @@ function makeMember(
   return result.value;
 }
 
-function createRepos(
-  members: Member[],
-  assignments: Assignment[],
-  schedules: Schedule[],
-) {
+function createRepos(members: Member[], assignments: Assignment[], schedules: Schedule[]) {
   const memberRepo: MemberRepository = {
     save: () => {},
     findById: (id: MemberId) => members.find((m) => m.id === id) ?? null,
@@ -47,7 +43,8 @@ function createRepos(
     save: () => {},
     findById: (id: AssignmentId) => assignments.find((a) => a.id === id) ?? null,
     findByScheduleId: (sid: ScheduleId) => assignments.filter((a) => a.scheduleId === sid),
-    findByScheduleIds: (sids: ScheduleId[]) => assignments.filter((a) => sids.includes(a.scheduleId)),
+    findByScheduleIds: (sids: ScheduleId[]) =>
+      assignments.filter((a) => sids.includes(a.scheduleId)),
     findByMemberAndFiscalYear: () => [],
     countByMember: () => 0,
     countAllByFiscalYear: () => new Map(),
@@ -276,11 +273,20 @@ describe('adjustAssignment', () => {
       [schedule],
     );
 
-    const result = adjustAssignment(assignment.id, m2.id, m3.id, assignmentRepo, memberRepo, scheduleRepo);
+    const result = adjustAssignment(
+      assignment.id,
+      m2.id,
+      m3.id,
+      assignmentRepo,
+      memberRepo,
+      scheduleRepo,
+    );
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      const gradeViolations = result.value.violations.filter((v) => v.type === 'GRADE_GROUP_MISMATCH');
+      const gradeViolations = result.value.violations.filter(
+        (v) => v.type === 'GRADE_GROUP_MISMATCH',
+      );
       expect(gradeViolations).toHaveLength(0);
     }
   });
@@ -301,11 +307,20 @@ describe('adjustAssignment', () => {
       [schedule],
     );
 
-    const result = adjustAssignment(assignment.id, m2.id, m3.id, assignmentRepo, memberRepo, scheduleRepo);
+    const result = adjustAssignment(
+      assignment.id,
+      m2.id,
+      m3.id,
+      assignmentRepo,
+      memberRepo,
+      scheduleRepo,
+    );
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      const gradeViolations = result.value.violations.filter((v) => v.type === 'GRADE_GROUP_MISMATCH');
+      const gradeViolations = result.value.violations.filter(
+        (v) => v.type === 'GRADE_GROUP_MISMATCH',
+      );
       expect(gradeViolations).toHaveLength(0);
     }
   });

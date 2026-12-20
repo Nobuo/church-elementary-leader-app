@@ -4,14 +4,25 @@ import { createTestApp, seedStandardMembers, type TestApp } from './helpers/setu
 describe('Member API', () => {
   let t: TestApp;
 
-  beforeEach(() => { t = createTestApp(); });
-  afterEach(() => { t.close(); });
+  beforeEach(() => {
+    t = createTestApp();
+  });
+  afterEach(() => {
+    t.close();
+  });
 
   describe('POST /api/members', () => {
     it('1.1 registers a member successfully', async () => {
       const res = await t.request
         .post('/api/members')
-        .send({ name: 'Test', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: 'Test',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       expect(res.body).toHaveProperty('id');
@@ -23,7 +34,14 @@ describe('Member API', () => {
     it('1.2 returns 400 when name is empty', async () => {
       const res = await t.request
         .post('/api/members')
-        .send({ name: '', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: '',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(400);
 
       expect(res.body).toHaveProperty('error');
@@ -32,7 +50,14 @@ describe('Member API', () => {
     it('1.3 returns 400 when name is whitespace only', async () => {
       const res = await t.request
         .post('/api/members')
-        .send({ name: '   ', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: '   ',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(400);
 
       expect(res.body).toHaveProperty('error');
@@ -41,7 +66,15 @@ describe('Member API', () => {
     it('1.4 returns 400 for invalid memberType', async () => {
       const res = await t.request
         .post('/api/members')
-        .send({ name: 'Test', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false, spouseId: 'non-existent' })
+        .send({
+          name: 'Test',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+          spouseId: 'non-existent',
+        })
         .expect(400);
 
       expect(res.body).toHaveProperty('error');
@@ -50,12 +83,27 @@ describe('Member API', () => {
     it('1.5 registers PARENT_COUPLE with bidirectional spouse link', async () => {
       const res1 = await t.request
         .post('/api/members')
-        .send({ name: 'Husband', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: 'Husband',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const res2 = await t.request
         .post('/api/members')
-        .send({ name: 'Wife', gender: 'FEMALE', language: 'ENGLISH', gradeGroup: 'LOWER', memberType: 'PARENT_COUPLE', sameGenderOnly: false, spouseId: res1.body.id })
+        .send({
+          name: 'Wife',
+          gender: 'FEMALE',
+          language: 'ENGLISH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+          spouseId: res1.body.id,
+        })
         .expect(201);
 
       expect(res2.body.spouseId).toBe(res1.body.id);
@@ -70,7 +118,15 @@ describe('Member API', () => {
     it('1.6 returns 400 for non-existent spouseId', async () => {
       await t.request
         .post('/api/members')
-        .send({ name: 'Test', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false, spouseId: 'non-existent-id' })
+        .send({
+          name: 'Test',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+          spouseId: 'non-existent-id',
+        })
         .expect(400);
     });
   });
@@ -99,7 +155,14 @@ describe('Member API', () => {
     it('1.9 updates member name', async () => {
       const create = await t.request
         .post('/api/members')
-        .send({ name: 'Old Name', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: 'Old Name',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const res = await t.request
@@ -111,21 +174,32 @@ describe('Member API', () => {
     });
 
     it('1.10 returns 400 for non-existent ID', async () => {
-      await t.request
-        .put('/api/members/non-existent-id')
-        .send({ name: 'Test' })
-        .expect(400);
+      await t.request.put('/api/members/non-existent-id').send({ name: 'Test' }).expect(400);
     });
 
     it('1.10.1 updates PARENT_COUPLE spouseId with bidirectional link', async () => {
       const resA = await t.request
         .post('/api/members')
-        .send({ name: 'Member A', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false })
+        .send({
+          name: 'Member A',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const resB = await t.request
         .post('/api/members')
-        .send({ name: 'Member B', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false })
+        .send({
+          name: 'Member B',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       // Aの配偶者をBに更新する
@@ -145,12 +219,27 @@ describe('Member API', () => {
     it('1.10.2 clears spouseId from old spouse when unsetting spouseId (null)', async () => {
       const resA = await t.request
         .post('/api/members')
-        .send({ name: 'Member A', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false })
+        .send({
+          name: 'Member A',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const resB = await t.request
         .post('/api/members')
-        .send({ name: 'Member B', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false, spouseId: resA.body.id })
+        .send({
+          name: 'Member B',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+          spouseId: resA.body.id,
+        })
         .expect(201);
 
       // Aの配偶者をnullに更新する
@@ -170,12 +259,27 @@ describe('Member API', () => {
     it('1.10.3 clears spouseId from old spouse when changing memberType away from PARENT_COUPLE', async () => {
       const resA = await t.request
         .post('/api/members')
-        .send({ name: 'Member A', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false })
+        .send({
+          name: 'Member A',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const resB = await t.request
         .post('/api/members')
-        .send({ name: 'Member B', gender: 'FEMALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_COUPLE', sameGenderOnly: false, spouseId: resA.body.id })
+        .send({
+          name: 'Member B',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_COUPLE',
+          sameGenderOnly: false,
+          spouseId: resA.body.id,
+        })
         .expect(201);
 
       // AのタイプをPARENT_SINGLEに更新する
@@ -197,7 +301,14 @@ describe('Member API', () => {
     it('1.11 deactivates a member', async () => {
       const create = await t.request
         .post('/api/members')
-        .send({ name: 'Test', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: 'Test',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       const res = await t.request.post(`/api/members/${create.body.id}/deactivate`).expect(200);
@@ -207,7 +318,14 @@ describe('Member API', () => {
     it('1.12 deactivated member excluded from activeOnly list', async () => {
       const create = await t.request
         .post('/api/members')
-        .send({ name: 'Test', gender: 'MALE', language: 'JAPANESE', gradeGroup: 'UPPER', memberType: 'PARENT_SINGLE', sameGenderOnly: false })
+        .send({
+          name: 'Test',
+          gender: 'MALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
         .expect(201);
 
       await t.request.post(`/api/members/${create.body.id}/deactivate`).expect(200);

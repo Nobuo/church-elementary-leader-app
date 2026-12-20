@@ -18,7 +18,19 @@ export interface ScheduleDto {
 }
 
 function toScheduleDto(s: Schedule): ScheduleDto {
-  return { id: s.id, date: s.date, isExcluded: s.isExcluded, isEvent: s.isEvent, isEbt: s.isEbt, isSplitClass: s.isSplitClass, splitType: s.splitType, eventNameJa: s.eventNameJa, eventNameEn: s.eventNameEn, leaderCount: s.leaderCount, year: s.year };
+  return {
+    id: s.id,
+    date: s.date,
+    isExcluded: s.isExcluded,
+    isEvent: s.isEvent,
+    isEbt: s.isEbt,
+    isSplitClass: s.isSplitClass,
+    splitType: s.splitType,
+    eventNameJa: s.eventNameJa,
+    eventNameEn: s.eventNameEn,
+    leaderCount: s.leaderCount,
+    year: s.year,
+  };
 }
 
 interface GenerateScheduleBatchResult {
@@ -158,7 +170,8 @@ export function updateLeaderCount(
 ): Result<ScheduleDto> {
   const schedule = scheduleRepo.findById(asScheduleId(scheduleId));
   if (!schedule) return { ok: false, error: 'Schedule not found' };
-  if (schedule.isSplitClass) return { ok: false, error: 'Cannot set leaderCount on a split class day' };
+  if (schedule.isSplitClass)
+    return { ok: false, error: 'Cannot set leaderCount on a split class day' };
 
   const updated = schedule.setLeaderCount(leaderCount);
   scheduleRepo.save(updated);
