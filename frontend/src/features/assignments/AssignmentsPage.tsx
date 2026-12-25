@@ -30,6 +30,10 @@ import {
   makeMemberDateKey,
 } from '@/features/assignments/four-week-frequency';
 import {
+  formatAssignmentGroupLabel,
+  formatSplitClassBadgeLabel,
+} from '@/features/assignments/split-class-labels';
+import {
   formatShortDate,
   formatSundayLabel,
   getAdjacentMonth,
@@ -464,7 +468,11 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                     </h3>
                     {eventLabel && <Badge variant="blue">{eventLabel}</Badge>}
                     {isEbt && <Badge variant="purple">{t('ebtDay')}</Badge>}
-                    {isSplitClass && <Badge variant="amber">{t('splitClassDay')}</Badge>}
+                    {isSplitClass && (
+                      <Badge variant="amber">
+                        {formatSplitClassBadgeLabel(schedule?.splitType, t)}
+                      </Badge>
+                    )}
                   </div>
                   {canClearDay && (
                     <Button
@@ -482,9 +490,15 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                 <div className="divide-y divide-dashed divide-slate-200">
                   {groups.map((g) => {
                     const isMixed = g.gradeGroup === 'MIXED';
-                    const groupLabel = isMixed
-                      ? t('leaders')
-                      : `${t('group')} ${g.groupNumber} (${g.gradeGroup === 'UPPER' ? t('upperShort') : t('lowerShort')})`;
+                    const groupLabel = formatAssignmentGroupLabel(
+                      {
+                        groupNumber: g.groupNumber,
+                        gradeGroup: g.gradeGroup,
+                        isSplitClass,
+                        splitType: schedule?.splitType,
+                      },
+                      t,
+                    );
                     const vacantCount = g.vacantSlots || 0;
 
                     return (
@@ -492,7 +506,7 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                         key={`${g.scheduleId}-${g.groupNumber}`}
                         className="assignment-group flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
                       >
-                        <div className="w-28 shrink-0 text-xs font-semibold text-slate-500">
+                        <div className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-500 sm:w-44">
                           {groupLabel}
                         </div>
 

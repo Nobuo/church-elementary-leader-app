@@ -73,9 +73,14 @@ const MESSAGES = {
     ebtDay: 'EBT日',
     splitClass: '分級',
     splitClassDay: '分級あり',
+    splitClassBadge: '{label} {range}',
     splitType: '分級タイプ',
     splitTypeStandard: '1~3年 / 4~6年',
     splitTypeSeniorDiscussion: '1~4年 / 5~6年',
+    splitGradeUpperStandard: '4~6年',
+    splitGradeLowerStandard: '1~3年',
+    splitGradeUpperSenior: '5~6年',
+    splitGradeLowerSenior: '1~4年',
     leaderCount: 'リーダー人数',
     leaderCount3: '3人',
     leaderCount4: '4人',
@@ -87,6 +92,8 @@ const MESSAGES = {
     copied: 'コピーしました',
     close: '閉じる',
     group: 'グループ',
+    groupHeading: '{group} {number} ({grade})',
+    splitGroupHeading: '{group} {number} ({grade}・{range})',
     leaders: 'リーダー',
     warnings: '警告',
     noAssignments: '割り当てがありません',
@@ -257,9 +264,14 @@ const MESSAGES = {
     ebtDay: 'EBT Day',
     splitClass: 'Split',
     splitClassDay: 'Split Class',
+    splitClassBadge: '{label}: {range}',
     splitType: 'Split Type',
     splitTypeStandard: 'Grades 1-3 / 4-6',
     splitTypeSeniorDiscussion: 'Grades 1-4 / 5-6',
+    splitGradeUpperStandard: 'Grades 4-6',
+    splitGradeLowerStandard: 'Grades 1-3',
+    splitGradeUpperSenior: 'Grades 5-6',
+    splitGradeLowerSenior: 'Grades 1-4',
     leaderCount: 'Leader count',
     leaderCount3: '3 leaders',
     leaderCount4: '4 leaders',
@@ -271,6 +283,8 @@ const MESSAGES = {
     copied: 'Copied!',
     close: 'Close',
     group: 'Group',
+    groupHeading: '{group} {number} ({grade})',
+    splitGroupHeading: '{group} {number} ({grade}: {range})',
     leaders: 'Leaders',
     warnings: 'Warnings',
     noAssignments: 'No assignments',
@@ -430,19 +444,26 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function translateMessage(
+  lang: AppLang,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+): string {
+  const dict = MESSAGES[lang] as Record<string, string>;
+  let text = dict[key] ?? key;
+  if (params) {
+    text = text.replace(/\{(\w+)\}/g, (_, k: string) =>
+      params[k] !== undefined ? String(params[k]) : `{${k}}`,
+    );
+  }
+  return text;
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<AppLang>('ja');
 
-  const t = (key: MessageKey, params?: Record<string, string | number>): string => {
-    const dict = MESSAGES[lang] as Record<string, string>;
-    let text = dict[key] ?? key;
-    if (params) {
-      text = text.replace(/\{(\w+)\}/g, (_, k: string) =>
-        params[k] !== undefined ? String(params[k]) : `{${k}}`,
-      );
-    }
-    return text;
-  };
+  const t = (key: MessageKey, params?: Record<string, string | number>): string =>
+    translateMessage(lang, key, params);
 
   const translateViolation = (v: ConstraintViolation): string => {
     if (!v.messageKey) return v.message;

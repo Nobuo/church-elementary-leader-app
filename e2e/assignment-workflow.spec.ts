@@ -136,3 +136,62 @@ test('E3.14-E3.15 LINE text dialog', async ({ page, request }) => {
   await page.click('#btn-close-line');
   await expect(page.locator('#line-dialog')).not.toBeVisible();
 });
+
+test('split-class assignments show grade ranges in day badge and group headings', async ({
+  page,
+  request,
+}) => {
+  const BASE = 'http://localhost:3001';
+  await page.goto('/');
+  const fiscalYear = await page.locator('#fiscal-year').inputValue();
+  const year = parseInt(fiscalYear);
+
+  const schedules = await seedSchedule(request, year, 4);
+  const activeSchedules = schedules.filter((s: { isExcluded: boolean }) => !s.isExcluded);
+  expect(activeSchedules.length).toBeGreaterThanOrEqual(3);
+
+  // 1週目: 分級あり (standard: 1~3年 / 4~6年)
+  await request.post(`${BASE}/api/schedules/${activeSchedules[0].id}/toggle-split-class`);
+  // 2週目: 分級あり (senior_discussion: 1~4年 / 5~6年)
+  await request.post(`${BASE}/api/schedules/${activeSchedules[1].id}/toggle-split-class`);
+  await request.post(`${BASE}/api/schedules/${activeSchedules[1].id}/split-type`, {
+    data: { splitType: 'senior_discussion' },
+  });
+  // 3週目: 合同日 (分級なし)
+
+  await seedAssignments(request, year, 4);
+
+  await page.selectOption('#month-select', '4');
+  await page.click('[data-page="assignments"]');
+
+  const days = page.locator('.assignment-day');
+  await expect(days).toHaveCount(activeSchedules.length, { timeout: 10000 });
+
+  // 日本語表示の確認
+  const day0 = days.nth(0);
+  await expect(day0).toContainText('分級あり 1~3年 / 4~6年');
+  await expect(day0.locator('.assignment-group').nth(0)).toContainText('グループ 1 (高・4~6年)');
+  await expect(day0.locator('.assignment-group').nth(1)).toContainText('グループ 2 (低・1~3年)');
+
+  const day1 = days.nth(1);
+  await expect(day1).toContainText('分級あり 1~4年 / 5~6年');
+  await expect(day1.locator('.assignment-group').nth(0)).toContainText('グループ 1 (高・5~6年)');
+  await expect(day1.locator('.assignment-group').nth(1)).toContainText('グループ 2 (低・1~4年)');
+
+  const day2 = days.nth(2);
+  await expect(day2).not.toContainText('分級あり');
+  await expect(day2.locator('.assignment-group').first()).toContainText('リーダー');
+
+  // 英語表示の確認
+  await page.selectOption('#lang-select', 'en');
+  await expect(day0).toContainText('Split Class: Grades 1-3 / 4-6');
+  await expect(day0.locator('.assignment-group').nth(0)).toContainText('Group 1 (U: Grades 4-6)');
+  await expect(day0.locator('.assignment-group').nth(1)).toContainText('Group 2 (L: Grades 1-3)');
+
+  await expect(day1).toContainText('Split Class: Grades 1-4 / 5-6');
+  await expect(day1.locator('.assignment-group').nth(0)).toContainText('Group 1 (U: Grades 5-6)');
+  await expect(day1.locator('.assignment-group').nth(1)).toContainText('Group 2 (L: Grades 1-4)');
+
+  await expect(day2).not.toContainText('Split Class');
+  await expect(day2.locator('.assignment-group').first()).toContainText('Leaders');
+});
