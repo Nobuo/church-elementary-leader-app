@@ -30,6 +30,11 @@ export function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+export interface FiscalYearMonth {
+  fiscalYear: number;
+  month: number;
+}
+
 export function getAdjacentMonth(
   year: number,
   month: number,
@@ -39,6 +44,67 @@ export function getAdjacentMonth(
     return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
   }
   return month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+}
+
+/**
+ * 年度（4月〜翌3月）の文脈を保ったまま前月・翌月へ移動する。
+ * - 12月 → 翌月: 同じ年度の 1月（カレンダー年は +1）
+ * - 3月 → 翌月: 翌年度の 4月
+ * - 4月 → 前月: 前年度の 3月
+ * - 1月 → 前月: 同じ年度の 12月
+ */
+export function stepFiscalYearMonth(
+  fiscalYear: number,
+  month: number,
+  delta: -1 | 1,
+): FiscalYearMonth {
+  if (delta === 1) {
+    if (month === 3) return { fiscalYear: fiscalYear + 1, month: 4 };
+    if (month === 12) return { fiscalYear, month: 1 };
+    return { fiscalYear, month: month + 1 };
+  }
+  if (month === 4) return { fiscalYear: fiscalYear - 1, month: 3 };
+  if (month === 1) return { fiscalYear, month: 12 };
+  return { fiscalYear, month: month - 1 };
+}
+
+export function canStepFiscalYearMonth(
+  fiscalYear: number,
+  month: number,
+  delta: -1 | 1,
+  minFiscalYear: number,
+  maxFiscalYear: number,
+): boolean {
+  const next = stepFiscalYearMonth(fiscalYear, month, delta);
+  return next.fiscalYear >= minFiscalYear && next.fiscalYear <= maxFiscalYear;
+}
+
+const EN_MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+export function formatFiscalCalendarLabel(
+  fiscalYear: number,
+  month: number,
+  lang: AppLang,
+): string {
+  const calYear = getCalendarYear(fiscalYear, month);
+  if (lang === 'ja') {
+    return `${fiscalYear}年度・${calYear}年${month}月`;
+  }
+  const monthLabel = EN_MONTH_SHORT[month - 1] ?? String(month);
+  return `FY${fiscalYear} · ${monthLabel} ${calYear}`;
 }
 
 export function formatShortDate(dateStr: string): string {

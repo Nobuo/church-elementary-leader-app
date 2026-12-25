@@ -132,3 +132,78 @@ test('E2.x fiscal year view shows API load errors', async ({ page }) => {
 
   await expect(page.locator('#schedule-fiscal-year-list .schedule-error')).toContainText('forced failure');
 });
+
+test('header shows calendar year/month and navigates months naturally across Dec->Jan and Mar->Apr', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.click('[data-page="schedules"]');
+
+  const yearOptions = await page.locator('#fiscal-year option').allTextContents();
+  const minYear = yearOptions[0];
+  const currentYear = yearOptions[1];
+  const maxYear = yearOptions[yearOptions.length - 1];
+  const curNum = Number(currentYear);
+
+  // 12月 -> 翌月で同年度1月（カレンダー年 +1）へ移動できる
+  await page.selectOption('#fiscal-year', currentYear);
+  await page.selectOption('#month-select', '12');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `${curNum}年度・${curNum}年12月`,
+  );
+
+  // 年度分を生成して、12月と1月の両方のスケジュールが切り替わることも確認する
+  await page.click('#btn-generate-fiscal-year-schedule');
+  await expect(page.locator('.schedule-card').first()).toContainText('12/', { timeout: 5000 });
+
+  await page.click('#btn-next-month');
+  await expect(page.locator('#fiscal-year')).toHaveValue(currentYear);
+  await expect(page.locator('#month-select')).toHaveValue('1');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `${curNum}年度・${curNum + 1}年1月`,
+  );
+  await expect(page.locator('.schedule-card').first()).toContainText('1/', { timeout: 5000 });
+
+  // 前月で12月へ戻る
+  await page.click('#btn-prev-month');
+  await expect(page.locator('#fiscal-year')).toHaveValue(currentYear);
+  await expect(page.locator('#month-select')).toHaveValue('12');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `${curNum}年度・${curNum}年12月`,
+  );
+
+  // 3月 -> 翌月で翌年度4月へ移動し、前月で3月へ戻る
+  await page.selectOption('#month-select', '3');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `${curNum}年度・${curNum + 1}年3月`,
+  );
+
+  await page.click('#btn-next-month');
+  await expect(page.locator('#fiscal-year')).toHaveValue(String(curNum + 1));
+  await expect(page.locator('#month-select')).toHaveValue('4');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `${curNum + 1}年度・${curNum + 1}年4月`,
+  );
+
+  await page.click('#btn-prev-month');
+  await expect(page.locator('#fiscal-year')).toHaveValue(currentYear);
+  await expect(page.locator('#month-select')).toHaveValue('3');
+
+  // 英語表示の確認
+  await page.selectOption('#month-select', '1');
+  await page.selectOption('#lang-select', 'en');
+  await expect(page.locator('#calendar-year-month')).toHaveText(
+    `FY${curNum} · Jan ${curNum + 1}`,
+  );
+
+  // 選択可能範囲の端ではボタンが無効になる
+  await page.selectOption('#fiscal-year', minYear);
+  await page.selectOption('#month-select', '4');
+  await expect(page.locator('#btn-prev-month')).toBeDisabled();
+  await expect(page.locator('#btn-next-month')).toBeEnabled();
+
+  await page.selectOption('#fiscal-year', maxYear);
+  await page.selectOption('#month-select', '3');
+  await expect(page.locator('#btn-next-month')).toBeDisabled();
+  await expect(page.locator('#btn-prev-month')).toBeEnabled();
+});
