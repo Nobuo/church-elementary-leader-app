@@ -1,7 +1,21 @@
-import { Users, Calendar, ClipboardList, History, Globe } from 'lucide-react';
+import {
+  Users,
+  Calendar,
+  ClipboardList,
+  History,
+  Globe,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { FISCAL_MONTHS, getFiscalYearRange } from '@/lib/date';
+import {
+  FISCAL_MONTHS,
+  canStepFiscalYearMonth,
+  formatFiscalCalendarLabel,
+  getFiscalYearRange,
+  stepFiscalYearMonth,
+} from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { AppLang } from '@/types/api';
 
@@ -28,6 +42,20 @@ export function Header({
 }: HeaderProps) {
   const { lang, setLang, t } = useI18n();
   const years = getFiscalYearRange();
+  const minFiscalYear = years[0];
+  const maxFiscalYear = years[years.length - 1];
+  const canStepPrev = canStepFiscalYearMonth(fiscalYear, month, -1, minFiscalYear, maxFiscalYear);
+  const canStepNext = canStepFiscalYearMonth(fiscalYear, month, 1, minFiscalYear, maxFiscalYear);
+  const calendarLabel = formatFiscalCalendarLabel(fiscalYear, month, lang);
+
+  const handleStepMonth = (delta: -1 | 1) => {
+    if (!canStepFiscalYearMonth(fiscalYear, month, delta, minFiscalYear, maxFiscalYear)) return;
+    const next = stepFiscalYearMonth(fiscalYear, month, delta);
+    if (next.fiscalYear !== fiscalYear) {
+      onChangeFiscalYear(next.fiscalYear);
+    }
+    onChangeMonth(next.month);
+  };
 
   const navItems: { id: PageId; label: string; icon: typeof Users }[] = [
     { id: 'members', label: t('navMembers'), icon: Users },
@@ -75,38 +103,73 @@ export function Header({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-1 py-0.5 text-sm">
-            <label className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-slate-500">
-              <span id="label-year">{t('year')}</span>
-              <select
-                id="fiscal-year"
-                value={fiscalYear}
-                onChange={(e) => onChangeFiscalYear(Number(e.target.value))}
-                className="bg-transparent py-1 pr-1 text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer"
+          <div className="inline-flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-sm">
+              <button
+                id="btn-prev-month"
+                type="button"
+                onClick={() => handleStepMonth(-1)}
+                disabled={!canStepPrev}
+                aria-label={t('prevMonth')}
+                title={t('prevMonth')}
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
               >
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
-            <label className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-slate-500">
-              <span id="label-month">{t('month')}</span>
-              <select
-                id="month-select"
-                value={month}
-                onChange={(e) => onChangeMonth(Number(e.target.value))}
-                className="bg-transparent py-1 pr-1 text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer"
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('prevMonthShort')}</span>
+              </button>
+              <span className="mx-0.5 h-4 w-px bg-slate-200" aria-hidden="true" />
+              <label className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-slate-500">
+                <span id="label-year">{t('year')}</span>
+                <select
+                  id="fiscal-year"
+                  value={fiscalYear}
+                  onChange={(e) => onChangeFiscalYear(Number(e.target.value))}
+                  className="bg-transparent py-1 pr-1 text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer"
+                >
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+              <label className="inline-flex items-center gap-1 px-1.5 text-xs font-medium text-slate-500">
+                <span id="label-month">{t('month')}</span>
+                <select
+                  id="month-select"
+                  value={month}
+                  onChange={(e) => onChangeMonth(Number(e.target.value))}
+                  className="bg-transparent py-1 pr-1 text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer"
+                >
+                  {FISCAL_MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="mx-0.5 h-4 w-px bg-slate-200" aria-hidden="true" />
+              <button
+                id="btn-next-month"
+                type="button"
+                onClick={() => handleStepMonth(1)}
+                disabled={!canStepNext}
+                aria-label={t('nextMonth')}
+                title={t('nextMonth')}
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
               >
-                {FISCAL_MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <span>{t('nextMonthShort')}</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <span
+              id="calendar-year-month"
+              className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50/70 px-2 py-1 text-xs font-semibold text-blue-800 tabular-nums whitespace-nowrap"
+            >
+              {calendarLabel}
+            </span>
           </div>
 
           <Button id="btn-open-history" variant="outline" size="sm" onClick={onOpenHistory}>
