@@ -11,7 +11,9 @@ import {
   checkSameGenderGroup,
   checkSpouseSameGroup,
   checkExcessiveCount,
+  checkHelperOnlyGroup,
 } from '@domain/services/constraint-checker';
+import { ViolationType } from '@domain/value-objects/constraint-violation';
 import { MemberId } from '@shared/types';
 
 function makeMember(overrides: Partial<Parameters<typeof Member.create>[0]> = {}) {
@@ -335,6 +337,44 @@ describe('constraint-checker', () => {
       // totalSlots=80 / 10名 = 期待値8.0。手動のみメンバーが母数にも警告対象にも含まれなければ警告0件
       const violations = checkExcessiveCount(allMembers, counts, 80);
       expect(violations).toHaveLength(0);
+    });
+  });
+
+  describe('checkHelperOnlyGroup', () => {
+    it('returns HELPER_ONLY_GROUP violation when a 2-person group consists only of helpers', () => {
+      const h1 = makeMember({ name: 'Helper1', memberType: MemberType.HELPER });
+      const h2 = makeMember({ name: 'Helper2', memberType: MemberType.HELPER });
+
+      const v = checkHelperOnlyGroup([h1, h2]);
+      expect(v).not.toBeNull();
+      expect(v?.type).toBe(ViolationType.HELPER_ONLY_GROUP);
+      expect(v?.messageKey).toBe('violations.helperOnlyGroup');
+      expect(v?.memberIds).toEqual([h1.id, h2.id]);
+    });
+
+    it('returns HELPER_ONLY_GROUP violation when a 3-person combined group consists only of helpers', () => {
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
+      const h3 = makeMember({ name: 'H3', memberType: MemberType.HELPER });
+
+      const v = checkHelperOnlyGroup([h1, h2, h3]);
+      expect(v?.type).toBe(ViolationType.HELPER_ONLY_GROUP);
+    });
+
+    it('returns null when at least one parent is in the group', () => {
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
+      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_COUPLE });
+      const p2 = makeMember({ name: 'P2', memberType: MemberType.PARENT_SINGLE });
+
+      expect(checkHelperOnlyGroup([h1, p1])).toBeNull();
+      expect(checkHelperOnlyGroup([h1, h2, p2])).toBeNull();
+      expect(checkHelperOnlyGroup([p1, p2])).toBeNull();
+    });
+
+    it('returns null for a single helper (incomplete group)', () => {
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+      expect(checkHelperOnlyGroup([h1])).toBeNull();
     });
   });
 });

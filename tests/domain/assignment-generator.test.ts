@@ -1803,4 +1803,109 @@ describe('generateAssignments', () => {
       }
     });
   });
+
+  describe('helper-only group prevention (at least 1 parent per group)', () => {
+    it('never pairs two helpers together on a split-class day when parents are available', () => {
+      const hUpper1 = makeMember('Helper-U-JP', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+        memberType: MemberType.HELPER,
+      });
+      const hUpper2 = makeMember('Helper-U-BOTH', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.BOTH,
+        memberType: MemberType.HELPER,
+      });
+      const pUpper1 = makeMember('Parent-U-BOTH', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.BOTH,
+        memberType: MemberType.PARENT_COUPLE,
+      });
+      const pUpper2 = makeMember('Parent-U-JP', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+        memberType: MemberType.PARENT_SINGLE,
+      });
+      const pLower1 = makeMember('Parent-L-BOTH', {
+        gradeGroup: GradeGroup.LOWER,
+        language: Language.BOTH,
+        memberType: MemberType.PARENT_COUPLE,
+      });
+      const pLower2 = makeMember('Parent-L-EN', {
+        gradeGroup: GradeGroup.LOWER,
+        language: Language.ENGLISH,
+        memberType: MemberType.PARENT_SINGLE,
+      });
+
+      const members = [hUpper1, hUpper2, pUpper1, pUpper2, pLower1, pLower2];
+      const memberById = new Map(members.map((m) => [m.id, m]));
+      const schedule = makeSplitSchedule('2027-01-10');
+
+      // ヘルパーの回数をあえて0回、保護者を5回にしても、ヘルパー同士のペアにはならないこと
+      for (let run = 0; run < 30; run++) {
+        const counts = new Map<MemberId, number>([
+          [hUpper1.id, 0],
+          [hUpper2.id, 0],
+          [pUpper1.id, 5],
+          [pUpper2.id, 5],
+          [pLower1.id, 5],
+          [pLower2.id, 5],
+        ]);
+
+        const { assignments, violations } = generateAssignments([schedule], members, [], counts);
+        expect(assignments).toHaveLength(2);
+        for (const a of assignments) {
+          const groupMembers = a.memberIds.map((id) => memberById.get(id)!);
+          expect(groupMembers.some((m) => m.memberType !== MemberType.HELPER)).toBe(true);
+        }
+        expect(violations.some((v) => v.type === ViolationType.HELPER_ONLY_GROUP)).toBe(false);
+      }
+    });
+
+    it('never forms an all-helper combined group when at least one parent is available', () => {
+      const h1 = makeMember('H1', { language: Language.JAPANESE, memberType: MemberType.HELPER });
+      const h2 = makeMember('H2', { language: Language.ENGLISH, memberType: MemberType.HELPER });
+      const h3 = makeMember('H3', { language: Language.BOTH, memberType: MemberType.HELPER });
+      const p1 = makeMember('P1', {
+        language: Language.JAPANESE,
+        memberType: MemberType.PARENT_SINGLE,
+      });
+
+      const members = [h1, h2, h3, p1];
+      const memberById = new Map(members.map((m) => [m.id, m]));
+      const schedule = makeSchedule('2027-01-31');
+
+      for (let run = 0; run < 20; run++) {
+        const counts = new Map<MemberId, number>([
+          [h1.id, 0],
+          [h2.id, 0],
+          [h3.id, 0],
+          [p1.id, 10],
+        ]);
+
+        const { assignments, violations } = generateAssignments([schedule], members, [], counts);
+        expect(assignments).toHaveLength(1);
+        const groupMembers = assignments[0].memberIds.map((id) => memberById.get(id)!);
+        expect(groupMembers.some((m) => m.memberType !== MemberType.HELPER)).toBe(true);
+        expect(violations.some((v) => v.type === ViolationType.HELPER_ONLY_GROUP)).toBe(false);
+      }
+    });
+
+    it('emits HELPER_ONLY_GROUP warning when only helpers are available', () => {
+      const h1 = makeMember('H1', { language: Language.JAPANESE, memberType: MemberType.HELPER });
+      const h2 = makeMember('H2', { language: Language.ENGLISH, memberType: MemberType.HELPER });
+      const h3 = makeMember('H3', { language: Language.BOTH, memberType: MemberType.HELPER });
+
+      const schedule = makeSchedule('2027-01-31');
+      const { assignments, violations } = generateAssignments(
+        [schedule],
+        [h1, h2, h3],
+        [],
+        new Map(),
+      );
+
+      expect(assignments).toHaveLength(1);
+      expect(violations.some((v) => v.type === ViolationType.HELPER_ONLY_GROUP)).toBe(true);
+    });
+  });
 });

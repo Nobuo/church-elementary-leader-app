@@ -177,6 +177,8 @@ const MESSAGES = {
     'violations.classLanguageCoverage':
       '分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）',
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
+    'violations.helperOnlyGroup':
+      'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
     'violations.gradeGroupMismatch':
       '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
     'violations.unavailableDate': '{name}さんは{date}に参加不可（お休み）設定があります',
@@ -384,6 +386,8 @@ const MESSAGES = {
     'violations.classLanguageCoverage':
       'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
+    'violations.helperOnlyGroup':
+      'Group cannot consist only of helpers (at least 1 parent is required)',
     'violations.gradeGroupMismatch':
       '{name} is registered as {registered} but assigned to {assigned} slot',
     'violations.unavailableDate': '{name} is marked unavailable on {date}',

@@ -1311,4 +1311,104 @@ describe('Assignment API', () => {
       );
     });
   });
+
+  describe('helper-only group constraint via API', () => {
+    it('6.13 warns on manual helper-only group and hides helper candidates when partner is a helper', async () => {
+      const { schedules } = await setupMembersAndSchedule({ splitClass: true });
+
+      const gen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+
+      // 生成後にヘルパー2名を追加し、1週目グループ1（保護者2名）に手動差し替えして検証
+      const h1 = (
+        await t.request
+          .post('/api/members')
+          .send({
+            name: 'Helper-Upper-1',
+            gender: 'FEMALE',
+            language: 'BOTH',
+            gradeGroup: 'UPPER',
+            memberType: 'HELPER',
+            sameGenderOnly: false,
+          })
+          .expect(201)
+      ).body;
+      const h2 = (
+        await t.request
+          .post('/api/members')
+          .send({
+            name: 'Helper-Upper-2',
+            gender: 'FEMALE',
+            language: 'JAPANESE',
+            gradeGroup: 'UPPER',
+            memberType: 'HELPER',
+            sameGenderOnly: false,
+          })
+          .expect(201)
+      ).body;
+
+      const splitGroup1 = gen.body.assignments.find(
+        (a: { date: string; groupNumber: number }) =>
+          a.date === schedules[0].date && a.groupNumber === 1,
+      );
+      expect(splitGroup1).toBeDefined();
+      expect(splitGroup1.members).toHaveLength(2);
+
+      // まず1人目を Helper-Upper-1 に差し替え（もう1人は保護者）
+      await t.request
+        .put(`/api/assignments/${splitGroup1.id}/adjust`)
+        .send({ oldMemberId: splitGroup1.members[0].id, newMemberId: h1.id })
+        .expect(200);
+
+      // パートナーが Helper-Upper-1 のとき、デフォルト候補に Helper-Upper-2 は出ない
+      const defaultCandidates = (
+        await t.request
+          .get(
+            `/api/assignments/candidates?date=${schedules[0].date}&excludeIds=${h1.id}&partnerId=${h1.id}&role=UPPER`,
+          )
+          .expect(200)
+      ).body as Array<{ id: string }>;
+      expect(defaultCandidates.some((c) => c.id === h2.id)).toBe(false);
+
+      // includeNonRecommended=true なら helperOnlyGroup 警告付きで表示される
+      const allCandidates = (
+        await t.request
+          .get(
+            `/api/assignments/candidates?date=${schedules[0].date}&excludeIds=${h1.id}&partnerId=${h1.id}&role=UPPER&includeNonRecommended=true`,
+          )
+          .expect(200)
+      ).body as Array<{ id: string; warnings: string[]; recommended: boolean }>;
+      const h2Cand = allCandidates.find((c) => c.id === h2.id);
+      expect(h2Cand).toBeDefined();
+      expect(h2Cand!.warnings).toContain('helperOnlyGroup');
+      expect(h2Cand!.recommended).toBe(false);
+
+      // 強制的に2人目も Helper-Upper-2 に差し替えると HELPER_ONLY_GROUP 警告が返る
+      const warnAdjust = await t.request
+        .put(`/api/assignments/${splitGroup1.id}/adjust`)
+        .send({ oldMemberId: splitGroup1.members[1].id, newMemberId: h2.id })
+        .expect(200);
+      expect(
+        warnAdjust.body.violations.some(
+          (v: { type: string; messageKey: string }) =>
+            v.type === 'HELPER_ONLY_GROUP' && v.messageKey === 'violations.helperOnlyGroup',
+        ),
+      ).toBe(true);
+
+      // 一度外してから空き枠に再割り当てしても HELPER_ONLY_GROUP 警告が返る
+      await t.request
+        .put(`/api/assignments/${splitGroup1.id}/unassign`)
+        .send({ memberId: h2.id })
+        .expect(200);
+      const warnAssign = await t.request
+        .put(`/api/assignments/${splitGroup1.id}/assign`)
+        .send({ memberId: h2.id })
+        .expect(200);
+      expect(
+        warnAssign.body.violations.some((v: { type: string }) => v.type === 'HELPER_ONLY_GROUP'),
+      ).toBe(true);
+    });
+  });
 });

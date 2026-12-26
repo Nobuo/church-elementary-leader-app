@@ -10,7 +10,11 @@ import {
   ViolationType,
   Severity,
 } from '@domain/value-objects/constraint-violation';
-import { checkSameGenderGroup, checkMinInterval } from '@domain/services/constraint-checker';
+import {
+  checkSameGenderGroup,
+  checkMinInterval,
+  checkHelperOnlyGroup,
+} from '@domain/services/constraint-checker';
 
 interface GenerationContext {
   schedules: Schedule[];
@@ -194,6 +198,13 @@ function scorePair(
     violations.push(genderViolation);
   }
 
+  // ハード制約: ヘルパーのみの組は不可（各グループに保護者が最低1名必要）
+  const helperOnlyViolation = checkHelperOnlyGroup([member1, member2]);
+  if (helperOnlyViolation) {
+    score += 100000;
+    violations.push(helperOnlyViolation);
+  }
+
   // 参加可能日優先: 日付制約があるメンバーにボーナスを与える
   for (const m of [member1, member2]) {
     if (m.availableDates && m.availableDates.length > 0) {
@@ -294,6 +305,13 @@ function scoreCombinedGroup(
   if (genderViolation) {
     score += 100000;
     violations.push(genderViolation);
+  }
+
+  // ハード制約: ヘルパーのみの組は不可（各グループに保護者が最低1名必要）
+  const helperOnlyViolation = checkHelperOnlyGroup(members);
+  if (helperOnlyViolation) {
+    score += 100000;
+    violations.push(helperOnlyViolation);
   }
 
   // BOTH温存: BOTH メンバー1名につき +3（合同日のペアロジックと同じ）

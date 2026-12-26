@@ -10,6 +10,7 @@ import {
   checkLanguageBalanceGroup,
   checkMonthlyDuplicate,
   checkMinInterval,
+  checkHelperOnlyGroup,
 } from '@domain/services/constraint-checker';
 import { Language } from '@domain/value-objects/language';
 import { GradeGroup } from '@domain/value-objects/grade-group';
@@ -48,6 +49,7 @@ export function getAssignmentCandidates(
   const isEventDay = schedule?.isEvent ?? false;
   const isEbtDay = schedule?.isEbt ?? false;
   const isSplitClass = schedule?.isSplitClass ?? false;
+  const maxGroupSize = isSplitClass ? 2 : (schedule?.leaderCount ?? 3);
 
   const activeMembers = memberRepo.findAll(true);
   const partners = partnerIds
@@ -87,6 +89,13 @@ export function getAssignmentCandidates(
       if (m.memberType === MemberType.HELPER && checkMonthlyDuplicate(m.id, monthAssignments)) {
         exclusionWarnings.push('helperMonthlyLimit');
       }
+      if (
+        partners.length > 0 &&
+        partners.length + 1 >= maxGroupSize &&
+        checkHelperOnlyGroup([m, ...partners])
+      ) {
+        exclusionWarnings.push('helperOnlyGroup');
+      }
 
       if (isEbtDay && m.language === Language.ENGLISH) {
         let hasNonEbtDate = true;
@@ -115,6 +124,9 @@ export function getAssignmentCandidates(
         if (checkLanguageBalanceGroup(group)) warnings.push('language');
         if (checkSameGenderGroup(group)) warnings.push('sameGender');
         if (checkSpouseSameGroupMulti(group)) warnings.push('spouse');
+        if (!warnings.includes('helperOnlyGroup') && checkHelperOnlyGroup(group)) {
+          warnings.push('helperOnlyGroup');
+        }
       }
 
       if (checkMonthlyDuplicate(m.id, monthAssignments)) warnings.push('monthlyDuplicate');
