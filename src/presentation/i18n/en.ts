@@ -108,6 +108,7 @@ export const en = {
     classLanguageCoverage:
       'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
     helperOnEventDay: 'HELPER members cannot be assigned on event days',
+    helperOnlyGroup: 'Group cannot consist only of helpers (at least 1 parent is required)',
     gradeGroupMismatch: '{name} is registered as {registered} but assigned to {assigned} slot',
     tooMany: 'too many',
     tooFew: 'too few',

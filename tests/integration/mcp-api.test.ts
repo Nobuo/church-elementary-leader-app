@@ -480,5 +480,48 @@ describe('MCP API (/mcp)', () => {
       });
       expect((unavailRemove.structuredContent as { after: unknown[] }).after).toHaveLength(0);
     });
+
+    it('reports HELPER_ONLY_GROUP warning in update_day_plan dryRun when a group has only helpers', async () => {
+      const h1 = (
+        await callTool('register_member', {
+          name: 'HelperA',
+          gender: 'FEMALE',
+          language: 'BOTH',
+          gradeGroup: 'UPPER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        })
+      ).structuredContent as { id: string };
+      const h2 = (
+        await callTool('register_member', {
+          name: 'HelperB',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        })
+      ).structuredContent as { id: string };
+
+      const genSched = await callTool('generate_monthly_schedule', { year: 2027, month: 9 });
+      const firstDate = (genSched.structuredContent as { schedules: Array<{ date: string }> })
+        .schedules[0].date;
+
+      const dryPlan = await callTool('update_day_plan', {
+        date: firstDate,
+        mode: 'split',
+        groups: [{ groupNumber: 1, memberIds: [h1.id, h2.id] }],
+        dryRun: true,
+      });
+      expect(dryPlan.isError).toBe(false);
+      const violations = (
+        dryPlan.structuredContent as { violations: Array<{ type: string; messageKey: string }> }
+      ).violations;
+      expect(
+        violations.some(
+          (v) => v.type === 'HELPER_ONLY_GROUP' && v.messageKey === 'violations.helperOnlyGroup',
+        ),
+      ).toBe(true);
+    });
   });
 });

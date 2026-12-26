@@ -197,6 +197,21 @@ export function checkClassLanguageCoverage(allMembers: Member[]): ConstraintViol
   return [];
 }
 
+export function checkHelperOnlyGroup(members: Member[]): ConstraintViolation | null {
+  if (members.length < 2) return null;
+  if (members.every((m) => m.memberType === MemberType.HELPER)) {
+    return {
+      type: ViolationType.HELPER_ONLY_GROUP,
+      severity: Severity.WARNING,
+      memberIds: members.map((m) => m.id),
+      message: 'Group cannot consist only of helpers (at least 1 parent is required)',
+      messageKey: 'violations.helperOnlyGroup',
+      messageParams: {},
+    };
+  }
+  return null;
+}
+
 export function checkAll(
   member1: Member,
   member2: Member,
@@ -212,6 +227,9 @@ export function checkAll(
 
   const spouseViolation = checkSpouseSameGroup(member1, member2);
   if (spouseViolation) violations.push(spouseViolation);
+
+  const helperOnlyViolation = checkHelperOnlyGroup([member1, member2]);
+  if (helperOnlyViolation) violations.push(helperOnlyViolation);
 
   return violations;
 }

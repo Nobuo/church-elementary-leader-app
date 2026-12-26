@@ -108,6 +108,7 @@ export const ja = {
     classLanguageCoverage:
       '分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）',
     helperOnEventDay: 'イベント日にはヘルパーを割り当てできません',
+    helperOnlyGroup: 'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
     gradeGroupMismatch: '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
     tooMany: '多すぎ',
     tooFew: '少なすぎ',

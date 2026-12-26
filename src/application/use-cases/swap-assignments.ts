@@ -8,6 +8,7 @@ import { ScheduleRepository } from '@domain/repositories/schedule-repository';
 import { AssignmentRepository } from '@domain/repositories/assignment-repository';
 import {
   checkClassLanguageCoverage,
+  checkHelperOnlyGroup,
   checkLanguageBalanceGroup,
   checkMinInterval,
   checkMonthlyDuplicate,
@@ -97,6 +98,9 @@ function evaluateSlotViolations(
 
     const spouseV = checkSpouseSameGroupMulti(groupMembers);
     if (spouseV) violations.push(spouseV);
+
+    const helperOnlyV = checkHelperOnlyGroup(groupMembers);
+    if (helperOnlyV) violations.push(helperOnlyV);
   }
 
   if (date && !incomingMember.isAvailableOn(date)) {
