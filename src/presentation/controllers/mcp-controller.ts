@@ -37,7 +37,7 @@ import { updateDayPlan, DayPlanGroupInput } from '@application/use-cases/update-
 import { swapAssignments } from '@application/use-cases/swap-assignments';
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
 import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
-import { formatLineMessage } from '@domain/services/line-message-formatter';
+import { formatLineMessage, LineMessageLang } from '@domain/services/line-message-formatter';
 import { verifyBearerToken } from '@infrastructure/config/mcp-token';
 import { HistoryService } from '@infrastructure/persistence/history-service';
 import type { AppDatabase } from '@infrastructure/persistence/app-database';
@@ -192,14 +192,15 @@ const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'export_line_message',
-    description: 'Generate formatted LINE summary message for a given year and month.',
+    description:
+      'Generate formatted LINE note summary message for a given year and month (ja, en, or both combined).',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         year: { type: 'integer', minimum: 2000, maximum: 2100 },
         month: { type: 'integer', minimum: 1, maximum: 12 },
-        lang: { type: 'string', enum: ['ja', 'en'] },
+        lang: { type: 'string', enum: ['both', 'ja', 'en'] },
       },
       required: ['year', 'month'],
     },
@@ -788,7 +789,8 @@ function executeTool(
     case 'export_line_message': {
       const ym = requireYearMonth(args);
       if (typeof ym === 'string') return toolError(ym);
-      const lang = args.lang === 'en' ? 'en' : 'ja';
+      const lang: LineMessageLang =
+        args.lang === 'both' ? 'both' : args.lang === 'en' ? 'en' : 'ja';
       const schedules = scheduleRepo.findByMonth(ym.year, ym.month);
       const scheduleIds = schedules.map((s) => s.id);
       const assignments = assignmentRepo.findByScheduleIds(scheduleIds);

@@ -5,6 +5,7 @@ export type MemberType = 'PARENT_COUPLE' | 'PARENT_SINGLE' | 'HELPER';
 export type SplitType = 'standard' | 'senior_discussion';
 export type LeaderCount = 3 | 4;
 export type AppLang = 'ja' | 'en';
+export type LineExportLang = 'both' | 'ja' | 'en';
 
 export interface MemberUnavailabilityDto {
   id?: string;

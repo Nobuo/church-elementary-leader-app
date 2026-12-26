@@ -67,6 +67,21 @@ describe('Export API', () => {
 
       expect(res.body.text).toContain('Leader Schedule');
       expect(res.body.text).toContain('If any helper');
+      expect(res.body.text).toContain('Junior Leader schedule');
+    });
+
+    it('4.6 exports LINE text in bilingual (EN + JA) format', async () => {
+      const res = await t.request
+        .get(`/api/assignments/export/line?year=${testYear}&month=4&lang=both`)
+        .expect(200);
+
+      const text: string = res.body.text;
+      const enIdx = text.indexOf(`📅 ${testYear}/4 Leader Schedule`);
+      const jaIdx = text.indexOf(`📅 ${testYear}年4月 リーダー担当表`);
+      expect(enIdx).toBe(0);
+      expect(jaIdx).toBeGreaterThan(enIdx);
+      expect(text).toContain('Junior Leader schedule');
+      expect(text).toContain('以下日直の表です');
     });
   });
 });

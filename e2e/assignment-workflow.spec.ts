@@ -195,3 +195,81 @@ test('split-class assignments show grade ranges in day badge and group headings'
   await expect(day2).not.toContainText('Split Class');
   await expect(day2.locator('.assignment-group').first()).toContainText('Leaders');
 });
+
+test('LINE note bilingual export from schedules page supports editing, format switch, and copy', async ({
+  page,
+  request,
+}) => {
+  const BASE = 'http://localhost:3001';
+  await page.goto('/');
+  const fiscalYear = await page.locator('#fiscal-year').inputValue();
+  const year = parseInt(fiscalYear);
+
+  const schedules = await seedSchedule(request, year, 4);
+  expect(schedules.length).toBeGreaterThanOrEqual(4);
+
+  // 1週目: standard split, 2週目: event, 3週目: EBT + senior_discussion, 4週目: excluded
+  await request.post(`${BASE}/api/schedules/${schedules[0].id}/toggle-split-class`);
+  await request.post(`${BASE}/api/schedules/${schedules[1].id}/toggle-event`);
+  await request.put(`${BASE}/api/schedules/${schedules[1].id}/event-name`, {
+    data: { eventNameJa: 'イースター礼拝', eventNameEn: 'Easter service' },
+  });
+  await request.post(`${BASE}/api/schedules/${schedules[2].id}/toggle-ebt`);
+  await request.post(`${BASE}/api/schedules/${schedules[2].id}/toggle-split-class`);
+  await request.post(`${BASE}/api/schedules/${schedules[2].id}/split-type`, {
+    data: { splitType: 'senior_discussion' },
+  });
+  await request.post(`${BASE}/api/schedules/${schedules[3].id}/toggle-exclusion`);
+
+  await seedAssignments(request, year, 4);
+
+  // スケジュール画面へ移動し、4月を選択してLINE用にコピーボタンを押す
+  await page.click('[data-page="schedules"]');
+  await page.selectOption('#month-select', '4');
+  await expect(page.locator('#btn-export-line')).toBeVisible();
+  await page.click('#btn-export-line');
+
+  await expect(page.locator('#line-dialog')).toBeVisible();
+  const textarea = page.locator('#line-text');
+  await expect(textarea).not.toHaveValue('', { timeout: 5000 });
+
+  const initialText = await textarea.inputValue();
+  expect(initialText).toContain(`📅 ${year}/4 Leader Schedule`);
+  expect(initialText).toContain(`📅 ${year}年4月 リーダー担当表`);
+  expect(initialText).toContain('📚 Split: Grades 1-3 & Grades 4-6');
+  expect(initialText).toContain('📚 1~3年と4~6年に分けてクラス');
+  expect(initialText).toContain('🎉 Easter service');
+  expect(initialText).toContain('🎉 イースター礼拝');
+  expect(initialText).toContain('EBT 📚 Split: Grades 1-4 & Grades 5-6 (discussion)');
+  expect(initialText).toContain('EBT 📚 1~4年のクラスと、5~6年生が心の話を話すクラス');
+  expect(initialText).toContain('Here is the Junior Leader schedule.');
+  expect(initialText).toContain('以下日直の表です');
+
+  // 除外日の日付が含まれないこと
+  const excludedDay = Number(schedules[3].date.split('-')[2]);
+  expect(initialText).not.toContain(`4/${excludedDay} (Sun)`);
+  expect(initialText).not.toContain(`4/${excludedDay}（日）`);
+
+  // フォーマット切替（日本語のみ → 英語＋日本語）
+  await page.click('#btn-line-lang-ja');
+  await expect(textarea).not.toHaveValue(initialText, { timeout: 5000 });
+  const jaOnlyText = await textarea.inputValue();
+  expect(jaOnlyText).toContain(`📅 ${year}年4月 リーダー担当表`);
+  expect(jaOnlyText).not.toContain('Leader Schedule');
+
+  await page.click('#btn-line-lang-both');
+  await expect(textarea).toHaveValue(initialText, { timeout: 5000 });
+
+  // テキストエリアを直接編集し、元に戻せること＋編集後もコピーできること
+  await textarea.fill(`${initialText}\n追記メモ`);
+  await expect(page.locator('#btn-reset-line')).toBeEnabled();
+  await page.click('#btn-reset-line');
+  await expect(textarea).toHaveValue(initialText);
+
+  await textarea.fill(`${initialText}\n最終確認済み`);
+  await page.click('#btn-copy-line');
+  await expect(page.locator('#btn-copy-line')).toContainText('コピーしました');
+
+  await page.click('#btn-close-line');
+  await expect(page.locator('#line-dialog')).not.toBeVisible();
+});

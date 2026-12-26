@@ -180,6 +180,15 @@ describe('MCP API (/mcp)', () => {
 
       const lineRes = await callTool('export_line_message', { year: 2027, month: 5, lang: 'ja' });
       expect((lineRes.structuredContent as { text: string }).text).toContain('2027');
+
+      const bilingualLineRes = await callTool('export_line_message', {
+        year: 2027,
+        month: 5,
+        lang: 'both',
+      });
+      const bilingualText = (bilingualLineRes.structuredContent as { text: string }).text;
+      expect(bilingualText).toContain('📅 2027/5 Leader Schedule');
+      expect(bilingualText).toContain('📅 2027年5月 リーダー担当表');
     });
   });
 

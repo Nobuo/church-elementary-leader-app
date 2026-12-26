@@ -17,7 +17,7 @@ import {
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
 import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
 import { formatCsv } from '@domain/services/csv-formatter';
-import { formatLineMessage } from '@domain/services/line-message-formatter';
+import { formatLineMessage, LineMessageLang } from '@domain/services/line-message-formatter';
 
 export function createAssignmentController(
   memberRepo: MemberRepository,
@@ -272,7 +272,8 @@ export function createAssignmentController(
   router.get('/export/line', (req: Request, res: Response) => {
     const year = parseInt(req.query.year as string);
     const month = parseInt(req.query.month as string);
-    const lang = (req.query.lang as string) === 'en' ? 'en' : 'ja';
+    const rawLang = req.query.lang as string;
+    const lang: LineMessageLang = rawLang === 'both' ? 'both' : rawLang === 'en' ? 'en' : 'ja';
     if (isNaN(year) || isNaN(month)) {
       res.status(400).json({ error: 'year and month are required' });
       return;

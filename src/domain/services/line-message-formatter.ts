@@ -3,14 +3,18 @@ import { Assignment } from '@domain/entities/assignment';
 import { Schedule, SplitType } from '@domain/entities/schedule';
 import { MemberId, ScheduleId } from '@shared/types';
 
-type Lang = 'ja' | 'en';
+type SingleLang = 'ja' | 'en';
+export type LineMessageLang = SingleLang | 'both';
 
-const dayNames: Record<Lang, string[]> = {
+export const JUNIOR_LEADER_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1nV9ezC2fJtKMiLJG9gDWgyiRJpZkzfBT8TzTFUc7tQY/edit?gid=0#gid=0';
+
+const dayNames: Record<SingleLang, string[]> = {
   ja: ['日', '月', '火', '水', '木', '金', '土'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 
-const splitTagLabels: Record<Lang, Record<SplitType, string>> = {
+const splitTagLabels: Record<SingleLang, Record<SplitType, string>> = {
   ja: {
     standard: '📚 1~3年と4~6年に分けてクラス',
     senior_discussion: '📚 1~4年のクラスと、5~6年生が心の話を話すクラス',
@@ -21,12 +25,12 @@ const splitTagLabels: Record<Lang, Record<SplitType, string>> = {
   },
 };
 
-const ebtTagLabel: Record<Lang, string> = {
+const ebtTagLabel: Record<SingleLang, string> = {
   ja: ' EBT',
   en: ' EBT',
 };
 
-const splitGroupLabels: Record<Lang, Record<SplitType, { upper: string; lower: string }>> = {
+const splitGroupLabels: Record<SingleLang, Record<SplitType, { upper: string; lower: string }>> = {
   ja: {
     standard: { upper: '4~6年', lower: '1~3年' },
     senior_discussion: { upper: '5~6年生', lower: '1~4年' },
@@ -37,18 +41,31 @@ const splitGroupLabels: Record<Lang, Record<SplitType, { upper: string; lower: s
   },
 };
 
-const footerText: Record<Lang, string> = {
+const footerText: Record<SingleLang, string> = {
   ja: '※ヘルパーの方で難しい日がありましたら教えてください。調整します。親の方はすみません、代わりの方をご自分で見つけていただき、変更したら教えてください。',
   en: '* If any helper has a scheduling conflict, please let us know and we will adjust. For parents, please find a replacement on your own and let us know of any changes.',
 };
 
-export function formatLineMessage(
+const juniorLeaderFooter: Record<SingleLang, string> = {
+  ja: `以下日直の表です誰でも編集できますので担当した方の日付に入力お願いします\n${JUNIOR_LEADER_SHEET_URL}`,
+  en: `Here is the Junior Leader schedule. It's editable for everyone, so please fill in the student's name on the assigned date.\n${JUNIOR_LEADER_SHEET_URL}`,
+};
+
+function parseLocalDate(dateStr: string): Date {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length === 3 && parts.every(Number.isFinite)) {
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+  return new Date(dateStr);
+}
+
+function formatSingleLangLineMessage(
   assignments: Assignment[],
   schedules: Schedule[],
   members: Map<MemberId, Member>,
   year: number,
   month: number,
-  lang: Lang = 'ja',
+  lang: SingleLang,
 ): string {
   // スケジュールごとに割り当てをまとめる
   const bySchedule = new Map<ScheduleId, Assignment[]>();
@@ -58,7 +75,7 @@ export function formatLineMessage(
     bySchedule.set(a.scheduleId, existing);
   }
 
-  // スケジュールを日付順に並べる
+  // スケジュールを日付順に並べる（除外日はスキップ）
   const sortedSchedules = schedules
     .filter((s) => !s.isExcluded && bySchedule.has(s.id))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -69,17 +86,17 @@ export function formatLineMessage(
   const lines: string[] = [title, ''];
 
   for (const schedule of sortedSchedules) {
-    const d = new Date(schedule.date);
+    const d = parseLocalDate(schedule.date);
     const dayOfMonth = d.getDate();
     const dayName = dayNames[lang][d.getDay()];
 
     // イベントタグ
     let eventTag = '';
     if (schedule.isEvent) {
-      const primaryName = lang === 'ja' ? schedule.eventNameJa : schedule.eventNameEn;
-      const fallbackName = lang === 'ja' ? schedule.eventNameEn : schedule.eventNameJa;
+      const primaryName = (lang === 'ja' ? schedule.eventNameJa : schedule.eventNameEn)?.trim();
+      const fallbackName = (lang === 'ja' ? schedule.eventNameEn : schedule.eventNameJa)?.trim();
       const defaultLabel = lang === 'ja' ? 'イベント日' : 'Event Day';
-      eventTag = ` 🎉 ${primaryName ?? fallbackName ?? defaultLabel}`;
+      eventTag = ` 🎉 ${primaryName || fallbackName || defaultLabel}`;
     }
 
     const ebtTag = schedule.isEbt ? ebtTagLabel[lang] : '';
@@ -128,6 +145,24 @@ export function formatLineMessage(
   }
 
   lines.push(footerText[lang]);
+  lines.push('');
+  lines.push(juniorLeaderFooter[lang]);
 
   return lines.join('\n').trim();
+}
+
+export function formatLineMessage(
+  assignments: Assignment[],
+  schedules: Schedule[],
+  members: Map<MemberId, Member>,
+  year: number,
+  month: number,
+  lang: LineMessageLang = 'ja',
+): string {
+  if (lang === 'both') {
+    const enPart = formatSingleLangLineMessage(assignments, schedules, members, year, month, 'en');
+    const jaPart = formatSingleLangLineMessage(assignments, schedules, members, year, month, 'ja');
+    return `${enPart}\n\n${jaPart}`;
+  }
+  return formatSingleLangLineMessage(assignments, schedules, members, year, month, lang);
 }
