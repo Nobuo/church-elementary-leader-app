@@ -6,6 +6,7 @@ WEEKDAY="${IOS_RENEW_WEEKDAY:-6}"
 HOUR="${IOS_RENEW_HOUR:-10}"
 MINUTE="${IOS_RENEW_MINUTE:-0}"
 DEVICE_ID="${IOS_DEVICE_ID:-}"
+WATCH_DEVICE_ID="${IOS_WATCH_DEVICE_ID:-}"
 BUILD_CONFIGURATION="${IOS_BUILD_CONFIGURATION:-Debug}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,6 +52,7 @@ cmd_install() {
     --repo-root "$REPO_ROOT" \
     --home "$HOME" \
     --device-id "$DEVICE_ID" \
+    --watch-device-id "$WATCH_DEVICE_ID" \
     --build-configuration "$BUILD_CONFIGURATION" \
     --log-dir "$LOG_DIR" \
     --weekday "$WEEKDAY" \
@@ -109,8 +111,8 @@ cmd_status() {
   fi
 
   local state last_exit wd hr mn
-  state="$(launchctl print "$SERVICE_TARGET" | awk '/^\tstate = / {print $3; exit}')"
-  last_exit="$(launchctl print "$SERVICE_TARGET" | awk '/^\tlast exit code = / {print $5; exit}')"
+  state="$(launchctl print "$SERVICE_TARGET" | sed -n 's/^\tstate = //p' | head -n 1)"
+  last_exit="$(launchctl print "$SERVICE_TARGET" | sed -n 's/^\tlast exit code = //p' | head -n 1)"
   wd="$(/usr/libexec/PlistBuddy -c 'Print :StartCalendarInterval:Weekday' "$PLIST_PATH" 2>/dev/null || echo "$WEEKDAY")"
   hr="$(/usr/libexec/PlistBuddy -c 'Print :StartCalendarInterval:Hour' "$PLIST_PATH" 2>/dev/null || echo "$HOUR")"
   mn="$(/usr/libexec/PlistBuddy -c 'Print :StartCalendarInterval:Minute' "$PLIST_PATH" 2>/dev/null || echo "$MINUTE")"

@@ -56,7 +56,7 @@ open LeaderApp.xcodeproj
 
 ## 3. 無料 Apple ID 署名の週次自動更新（macOS LaunchAgent）
 
-無料 Apple ID（Personal Team）の署名は **7 日ごとに期限切れ** になるため、macOS の `launchd` で週 1 回 `xcodebuild`（自動再署名）→ `devicectl`（iPhone へ Wi-Fi インストール）を無人実行できます。Apple Watch アプリ（`LeaderWatchApp` / `LeaderWatchWidgets`）は `LeaderApp.app` に同梱されているため、iPhone へのインストールを通じて自動的に更新されます。
+無料 Apple ID（Personal Team）の署名は **7 日ごとに期限切れ** になるため、macOS の `launchd` で週 1 回 `xcodebuild`（自動再署名）→ `devicectl`（iPhone および Apple Watch へ Wi-Fi 直接インストール）を無人実行できます。無料 Apple ID 署名では iPhone の Watch アプリ画面（「利用可能なアプリ」のインストールボタン）からの転送が失敗して戻ることがあるため、ペアリング済み Apple Watch が検出された場合は `LeaderWatchApp.app`（`LeaderWatchWidgets.appex` 同梱）を `devicectl` で Watch へ直接インストールします。
 
 ### 事前条件
 - 初回のみ Xcode から iPhone を実機インストール済みで、Xcode に Apple ID がサインイン済みであること
@@ -80,7 +80,7 @@ pnpm run ios:renew:install
 
 # 曜日・時刻・対象デバイスを変更して登録する場合（Weekday: 0=日〜6=土）
 IOS_RENEW_WEEKDAY=6 IOS_RENEW_HOUR=9 IOS_RENEW_MINUTE=0 pnpm run ios:renew:install
-IOS_DEVICE_ID="<iPhoneのUDID>" pnpm run ios:renew:install
+IOS_DEVICE_ID="<iPhoneのUDID>" IOS_WATCH_DEVICE_ID="<WatchのUDID>" pnpm run ios:renew:install
 
 # 状態確認（次回スケジュールと最終実行結果を表示）
 pnpm run ios:renew:status

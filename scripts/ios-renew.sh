@@ -8,12 +8,16 @@ HELPERS="${REPO_ROOT}/scripts/ios-renew-helpers.py"
 
 PROJECT_PATH="${IOS_PROJECT_PATH:-${REPO_ROOT}/ios/LeaderApp/LeaderApp.xcodeproj}"
 SCHEME="${IOS_SCHEME:-LeaderApp}"
+WATCH_SCHEME="${IOS_WATCH_SCHEME:-LeaderWatchApp}"
 CONFIGURATION="${IOS_BUILD_CONFIGURATION:-Debug}"
 APP_BUNDLE_ID="${IOS_APP_BUNDLE_ID:-com.nobuo.church-elementary-leader-app}"
 DEVICE_ID_OVERRIDE="${IOS_DEVICE_ID:-}"
+WATCH_DEVICE_ID_OVERRIDE="${IOS_WATCH_DEVICE_ID:-}"
+INSTALL_WATCH="${IOS_INSTALL_WATCH:-auto}"
 LOG_DIR="${IOS_RENEW_LOG_DIR:-${HOME}/Library/Logs/leader-app}"
 LOG_FILE="${LOG_DIR}/ios-renew.log"
 BUILD_LOG_FILE="${LOG_DIR}/ios-renew-last-build.log"
+WATCH_BUILD_LOG_FILE="${LOG_DIR}/ios-renew-last-watch-build.log"
 LAST_STATUS_FILE="${LOG_DIR}/ios-renew-last-status.txt"
 DERIVED_DATA_PATH="${IOS_DERIVED_DATA_PATH:-${HOME}/Library/Caches/leader-app/ios-renew-DerivedData}"
 INSTALL_RETRIES="${IOS_INSTALL_RETRIES:-3}"
@@ -38,11 +42,12 @@ for arg in "$@"; do
 Usage: scripts/ios-renew.sh [--dry-run] [--force-refresh-profiles]
 
 無料 Apple ID 署名（7日期限）の iPhone / Apple Watch アプリを
-xcodebuild で再ビルド＆再署名し、devicectl で iPhone へ無人インストールします。
-（Watch アプリは LeaderApp.app に同梱されており、iPhone 経由で更新されます）
+xcodebuild で再ビルド＆再署名し、devicectl で iPhone および Apple Watch へ無人インストールします。
 
 主な環境変数:
   IOS_DEVICE_ID                      対象iPhoneのUDID/名前（未指定時はペアリング済みiPhoneを自動選択）
+  IOS_WATCH_DEVICE_ID                対象Apple WatchのUDID/名前（未指定時はペアリング済みWatchを自動選択）
+  IOS_INSTALL_WATCH                  auto (既定: Watch検出時に直接インストール) / required / 0 (スキップ)
   IOS_BUILD_CONFIGURATION            Debug (既定) または Release
   IOS_RENEW_LOG_DIR                  ログ出力先（既定: ~/Library/Logs/leader-app）
   IOS_PROFILE_REFRESH_THRESHOLD_DAYS 残り有効期限がこの日数未満のプロファイルを更新（既定: 5）
@@ -138,12 +143,16 @@ write_status() {
   local device_desc="$2"
   local expires="$3"
   local reason="$4"
+  local watch_desc="${5:-}"
+  local watch_expires="${6:-}"
 
   cat >"$LAST_STATUS_FILE" <<EOF
 status=${status}
 timestamp=$(date '+%Y-%m-%dT%H:%M:%S%z')
 device=${device_desc}
 expires=${expires}
+watch_device=${watch_desc}
+watch_expires=${watch_expires}
 reason=${reason}
 log=${LOG_FILE}
 EOF
@@ -265,6 +274,33 @@ DEVICE_TRANSPORT="$("$PYTHON_BIN" -c 'import json,sys; print(json.loads(sys.argv
 DEVICE_DESC="${DEVICE_NAME} (${DEVICE_UDID}, ${DEVICE_TRANSPORT})"
 log "対象 iPhone を検出: ${DEVICE_DESC}"
 
+# 1b. 対象 Apple Watch を devicectl から解決（Watch アプリは iPhone Watch.app 経由だと
+#     無料 Apple ID 署名で「インストール」に戻ることがあるため、devicectl で直接インストールする）
+WATCH_UDID=""
+WATCH_NAME=""
+WATCH_TRANSPORT=""
+WATCH_DESC=""
+if [ "$INSTALL_WATCH" != "0" ] && [ "$INSTALL_WATCH" != "skip" ]; then
+  WATCH_SELECT_ARGS=(--json "$DEVICE_JSON" --platform watchos)
+  if [ -n "$WATCH_DEVICE_ID_OVERRIDE" ]; then
+    WATCH_SELECT_ARGS+=(--device-id "$WATCH_DEVICE_ID_OVERRIDE")
+  fi
+  if WATCH_SELECTED_JSON="$("$PYTHON_BIN" "$HELPERS" select-device "${WATCH_SELECT_ARGS[@]}" 2>"${TMP_DIR}/watch-select.err")"; then
+    WATCH_UDID="$("$PYTHON_BIN" -c 'import json,sys; print(json.loads(sys.argv[1])["udid"])' "$WATCH_SELECTED_JSON")"
+    WATCH_NAME="$("$PYTHON_BIN" -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$WATCH_SELECTED_JSON")"
+    WATCH_TRANSPORT="$("$PYTHON_BIN" -c 'import json,sys; print(json.loads(sys.argv[1])["transportType"])' "$WATCH_SELECTED_JSON")"
+    WATCH_DESC="${WATCH_NAME} (${WATCH_UDID}, ${WATCH_TRANSPORT})"
+    log "対象 Apple Watch を検出: ${WATCH_DESC}"
+  else
+    watch_select_err="$(cat "${TMP_DIR}/watch-select.err" 2>/dev/null || echo '対象 Apple Watch を特定できませんでした')"
+    if [ "$INSTALL_WATCH" = "required" ] || [ -n "$WATCH_DEVICE_ID_OVERRIDE" ]; then
+      fail "Watchデバイス検出" "${watch_select_err}" "$DEVICE_DESC"
+    else
+      log "ペアリング済み Apple Watch が見つからないため、Watch への直接インストールはスキップします (${watch_select_err})"
+    fi
+  fi
+fi
+
 # 2. 期限が近い既存キャッシュプロファイルを退避（xcodebuild に新規7日プロファイルを取得させる）
 PROFILE_DIRS=(
   "${HOME}/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -312,6 +348,9 @@ fi
 if [ "$DRY_RUN" = "1" ]; then
   log "[dry-run] xcodebuild -project \"${PROJECT_PATH}\" -scheme \"${SCHEME}\" -configuration \"${CONFIGURATION}\" -destination \"id=${DEVICE_UDID}\" -derivedDataPath \"${DERIVED_DATA_PATH}\" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build"
   log "[dry-run] xcrun devicectl device install app --device \"${DEVICE_UDID}\" \"${DERIVED_DATA_PATH}/Build/Products/${CONFIGURATION}-iphoneos/${SCHEME}.app\""
+  if [ -n "$WATCH_UDID" ]; then
+    log "[dry-run] xcrun devicectl device install app --device \"${WATCH_UDID}\" \"${DERIVED_DATA_PATH}/Build/Products/${CONFIGURATION}-iphoneos/${SCHEME}.app/Watch/${WATCH_SCHEME}.app\""
+  fi
   log "=== dry-run 完了 ==="
   exit 0
 fi
@@ -347,52 +386,114 @@ if [ -f "${APP_PATH}/embedded.mobileprovision" ]; then
   log "iPhone アプリ署名有効期限: ${APP_EXPIRES:-unknown}"
 fi
 
-WATCH_APP_PATH="${APP_PATH}/Watch/LeaderWatchApp.app"
+WATCH_APP_PATH="${APP_PATH}/Watch/${WATCH_SCHEME}.app"
+WATCH_EXPIRES=""
 if [ -d "$WATCH_APP_PATH" ]; then
-  WATCH_EXPIRES=""
   if [ -f "${WATCH_APP_PATH}/embedded.mobileprovision" ]; then
-    WATCH_EXPIRES="$("$PYTHON_BIN" "$HELPERS" inspect-profile "${WATCH_APP_PATH}/embedded.mobileprovision" 2>/dev/null | "$PYTHON_BIN" -c 'import json,sys; print(json.load(sys.stdin).get("expirationDate",""))' 2>/dev/null || true)"
+    WATCH_PROFILE_JSON="$("$PYTHON_BIN" "$HELPERS" inspect-profile "${WATCH_APP_PATH}/embedded.mobileprovision" 2>/dev/null || true)"
+    WATCH_EXPIRES="$("$PYTHON_BIN" -c 'import json,sys; print(json.loads(sys.argv[1]).get("expirationDate",""))' "$WATCH_PROFILE_JSON" 2>/dev/null || true)"
   fi
   log "Watch アプリ同梱確認済み (署名有効期限: ${WATCH_EXPIRES:-unknown})"
 else
   log "警告: Watch アプリが同梱されていません (${WATCH_APP_PATH})"
 fi
 
-# 4. iPhone へインストール（Watch アプリは iPhone 経由で自動同期）
-attempt=1
-install_ok=0
-last_install_err=""
-while [ "$attempt" -le "$INSTALL_RETRIES" ]; do
-  log "iPhone へインストール中 (${attempt}/${INSTALL_RETRIES})..."
-  if xcrun devicectl device install app --device "$DEVICE_UDID" "$APP_PATH" >"${TMP_DIR}/install.out" 2>&1; then
-    cat "${TMP_DIR}/install.out" | tee -a "$LOG_FILE"
-    install_ok=1
-    break
+# 3b. Watch 向けプロファイルに対象 Watch の UDID が入っているか確認し、不足時は Watch スキームを再ビルド
+if [ -n "$WATCH_UDID" ]; then
+  watch_udid_provisioned=0
+  if [ -f "${WATCH_APP_PATH}/embedded.mobileprovision" ]; then
+    if "$PYTHON_BIN" "$HELPERS" inspect-profile "${WATCH_APP_PATH}/embedded.mobileprovision" 2>/dev/null \
+      | "$PYTHON_BIN" -c 'import json,sys; devs=json.load(sys.stdin).get("provisionedDevices",[]); sys.exit(0 if sys.argv[1] in devs else 1)' "$WATCH_UDID"; then
+      watch_udid_provisioned=1
+    fi
   fi
-  last_install_err="$(tail -n 20 "${TMP_DIR}/install.out" 2>/dev/null || true)"
-  log_error "インストール試行 ${attempt}/${INSTALL_RETRIES} に失敗:"
-  printf '%s\n' "$last_install_err" | tee -a "$LOG_FILE" >&2
-  if [ "$attempt" -lt "$INSTALL_RETRIES" ]; then
-    log "${INSTALL_RETRY_DELAY}秒後に再試行します..."
-    sleep "$INSTALL_RETRY_DELAY"
-  fi
-  attempt=$((attempt + 1))
-done
 
-if [ "$install_ok" -ne 1 ]; then
-  fail \
-    "iPhoneインストール" \
-    "iPhone へのインストールに失敗しました（同一Wi-Fi接続・ロック解除状態を確認してください）" \
-    "$DEVICE_DESC"
+  if [ "$watch_udid_provisioned" -ne 1 ]; then
+    log "Watch プロファイルに対象 Watch UDID (${WATCH_UDID}) が含まれないため、${WATCH_SCHEME} を Watch 実機向けに再ビルドします..."
+    if ! xcodebuild \
+      -project "$PROJECT_PATH" \
+      -scheme "$WATCH_SCHEME" \
+      -configuration "$CONFIGURATION" \
+      -destination "id=${WATCH_UDID}" \
+      -derivedDataPath "$DERIVED_DATA_PATH" \
+      -allowProvisioningUpdates \
+      -allowProvisioningDeviceRegistration \
+      build >"$WATCH_BUILD_LOG_FILE" 2>&1; then
+      log_error "Watch xcodebuild の末尾ログ (${WATCH_BUILD_LOG_FILE}):"
+      tail -n 40 "$WATCH_BUILD_LOG_FILE" | tee -a "$LOG_FILE" >&2 || true
+      fail "Watch xcodebuild" "Watch アプリのビルドまたは署名更新に失敗しました（詳細: ${WATCH_BUILD_LOG_FILE}）" "$DEVICE_DESC"
+    fi
+    WATCH_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${CONFIGURATION}-watchos/${WATCH_SCHEME}.app"
+    if [ ! -d "$WATCH_APP_PATH" ]; then
+      fail "Watchビルド成果物確認" "Watch ビルド済み .app が見つかりません: ${WATCH_APP_PATH}" "$DEVICE_DESC"
+    fi
+    if [ -f "${WATCH_APP_PATH}/embedded.mobileprovision" ]; then
+      WATCH_EXPIRES="$("$PYTHON_BIN" "$HELPERS" inspect-profile "${WATCH_APP_PATH}/embedded.mobileprovision" 2>/dev/null | "$PYTHON_BIN" -c 'import json,sys; print(json.load(sys.stdin).get("expirationDate",""))' 2>/dev/null || true)"
+      log "Watch 再ビルド完了 (署名有効期限: ${WATCH_EXPIRES:-unknown})"
+    fi
+  fi
 fi
 
-write_status "success" "$DEVICE_DESC" "$APP_EXPIRES" "ok"
-log "=== LeaderApp iOS/Watch 自動更新が完了しました (有効期限: ${APP_EXPIRES:-unknown}) ==="
+install_with_retries() {
+  local target_label="$1"
+  local target_udid="$2"
+  local bundle_path="$3"
+  local stage_name="$4"
+  local err_hint="$5"
+
+  local attempt=1
+  local ok=0
+  local last_err=""
+  while [ "$attempt" -le "$INSTALL_RETRIES" ]; do
+    log "${target_label} へインストール中 (${attempt}/${INSTALL_RETRIES})..."
+    if xcrun devicectl device install app --device "$target_udid" "$bundle_path" >"${TMP_DIR}/install.out" 2>&1; then
+      cat "${TMP_DIR}/install.out" | tee -a "$LOG_FILE"
+      ok=1
+      break
+    fi
+    last_err="$(tail -n 20 "${TMP_DIR}/install.out" 2>/dev/null || true)"
+    log_error "${target_label} インストール試行 ${attempt}/${INSTALL_RETRIES} に失敗:"
+    printf '%s\n' "$last_err" | tee -a "$LOG_FILE" >&2
+    if [ "$attempt" -lt "$INSTALL_RETRIES" ]; then
+      log "${INSTALL_RETRY_DELAY}秒後に再試行します..."
+      sleep "$INSTALL_RETRY_DELAY"
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  if [ "$ok" -ne 1 ]; then
+    fail "$stage_name" "$err_hint" "$DEVICE_DESC"
+  fi
+}
+
+# 4. iPhone へインストール
+install_with_retries \
+  "iPhone" \
+  "$DEVICE_UDID" \
+  "$APP_PATH" \
+  "iPhoneインストール" \
+  "iPhone へのインストールに失敗しました（同一Wi-Fi接続・ロック解除状態を確認してください）"
+
+# 5. Apple Watch へ直接インストール（無料 Apple ID 署名では iPhone Watch.app 経由の同期が戻ることがあるため）
+if [ -n "$WATCH_UDID" ]; then
+  if [ ! -d "$WATCH_APP_PATH" ]; then
+    fail "Watchインストール" "Watch アプリ成果物が見つかりません: ${WATCH_APP_PATH}" "$DEVICE_DESC"
+  fi
+  install_with_retries \
+    "Apple Watch" \
+    "$WATCH_UDID" \
+    "$WATCH_APP_PATH" \
+    "Watchインストール" \
+    "Apple Watch への直接インストールに失敗しました（Watch が同一Wi-Fi接続・充電中またはロック解除状態か確認してください）"
+fi
+
+write_status "success" "$DEVICE_DESC" "$APP_EXPIRES" "ok" "$WATCH_DESC" "$WATCH_EXPIRES"
+log "=== LeaderApp iOS/Watch 自動更新が完了しました (iPhone期限: ${APP_EXPIRES:-unknown}, Watch期限: ${WATCH_EXPIRES:-unknown}) ==="
 
 if [ "$NOTIFY_ON_SUCCESS" = "1" ]; then
   send_notification \
-    "LeaderApp iOS自動更新が完了" \
+    "LeaderApp iOS/Watch自動更新が完了" \
     "$DEVICE_NAME" \
-    "有効期限: ${APP_EXPIRES:-更新済み}（WatchアプリはiPhone経由で更新されます）" \
+    "iPhone期限: ${APP_EXPIRES:-更新済み} / Watch期限: ${WATCH_EXPIRES:-更新済み}" \
     ""
 fi

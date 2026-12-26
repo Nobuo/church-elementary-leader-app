@@ -132,6 +132,16 @@ describe('iOS weekly auto-renew scripts', () => {
       expect(selected.udid).toBe('UDID-IPHONE');
       expect(selected.name).toBe('Test iPhone');
       expect(selected.transportType).toBe('localNetwork');
+
+      const watchOut = execFileSync(
+        'python3',
+        [HELPERS, 'select-device', '--json', jsonPath, '--platform', 'watchos'],
+        { encoding: 'utf8' },
+      );
+      const selectedWatch = JSON.parse(watchOut);
+      expect(selectedWatch.udid).toBe('UDID-WATCH');
+      expect(selectedWatch.name).toBe('Test Watch');
+      expect(selectedWatch.transportType).toBe('localNetwork');
     });
 
     it('supports legacy devicectl hardwareProperties/connectionProperties schema and prefers connected device', () => {
@@ -218,6 +228,14 @@ describe('iOS weekly auto-renew scripts', () => {
       });
       expect(res.status).toBe(1);
       expect(res.stderr).toContain('No paired physical iPhone');
+
+      const watchRes = spawnSync(
+        'python3',
+        [HELPERS, 'select-device', '--json', jsonPath, '--platform', 'watchos'],
+        { encoding: 'utf8' },
+      );
+      expect(watchRes.status).toBe(1);
+      expect(watchRes.stderr).toContain('No paired physical Apple Watch');
     });
   });
 
@@ -332,6 +350,8 @@ describe('iOS weekly auto-renew scripts', () => {
         '/Users/tester',
         '--device-id',
         'UDID-123',
+        '--watch-device-id',
+        'WATCH-UDID-456',
         '--build-configuration',
         'Debug',
         '--log-dir',
@@ -351,6 +371,7 @@ describe('iOS weekly auto-renew scripts', () => {
       expect(rendered).toContain('<integer>10</integer>');
       expect(rendered).toContain('<integer>30</integer>');
       expect(rendered).toContain('<string>UDID-123</string>');
+      expect(rendered).toContain('<string>WATCH-UDID-456</string>');
 
       if (process.platform === 'darwin') {
         const lint = spawnSync('plutil', ['-lint', outPath], { encoding: 'utf8' });
