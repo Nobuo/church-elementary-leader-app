@@ -345,6 +345,11 @@ const MCP_TOOLS: McpToolDefinition[] = [
         spouseId: { type: ['string', 'null'] },
         availableDates: { type: ['array', 'null'], items: { type: 'string' } },
         unavailablePeriods: { type: 'array', items: UNAVAILABILITY_ITEM_SCHEMA },
+        unavailableWeeks: {
+          type: 'array',
+          items: { type: 'integer', minimum: 1, maximum: 5 },
+          description: 'Recurring unavailable Sundays of each month (1=1st Sunday .. 5=5th Sunday)',
+        },
         notes: { type: 'string' },
         excludeFromAutoAssign: { type: 'boolean' },
         ...REASON_PROPERTY,
@@ -369,6 +374,11 @@ const MCP_TOOLS: McpToolDefinition[] = [
         spouseId: { type: ['string', 'null'] },
         availableDates: { type: ['array', 'null'], items: { type: 'string' } },
         unavailablePeriods: { type: 'array', items: UNAVAILABILITY_ITEM_SCHEMA },
+        unavailableWeeks: {
+          type: 'array',
+          items: { type: 'integer', minimum: 1, maximum: 5 },
+          description: 'Recurring unavailable Sundays of each month (1=1st Sunday .. 5=5th Sunday)',
+        },
         notes: { type: 'string' },
         excludeFromAutoAssign: { type: 'boolean' },
         ...REASON_PROPERTY,
@@ -958,6 +968,9 @@ function executeTool(
             ? args.availableDates.filter((d): d is string => typeof d === 'string')
             : null,
           unavailablePeriods: parseUnavailablePeriodsArg(args.unavailablePeriods),
+          unavailableWeeks: Array.isArray(args.unavailableWeeks)
+            ? args.unavailableWeeks.map(Number)
+            : undefined,
           notes: typeof args.notes === 'string' ? args.notes : undefined,
           excludeFromAutoAssign: Boolean(args.excludeFromAutoAssign),
         },
@@ -988,6 +1001,9 @@ function executeTool(
                 ? args.availableDates.filter((d): d is string => typeof d === 'string')
                 : undefined,
           unavailablePeriods: parseUnavailablePeriodsArg(args.unavailablePeriods),
+          unavailableWeeks: Array.isArray(args.unavailableWeeks)
+            ? args.unavailableWeeks.map(Number)
+            : undefined,
           notes: typeof args.notes === 'string' ? args.notes : undefined,
           excludeFromAutoAssign:
             typeof args.excludeFromAutoAssign === 'boolean'

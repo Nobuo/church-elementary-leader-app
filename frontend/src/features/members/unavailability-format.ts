@@ -70,3 +70,22 @@ export function formatUnavailablePeriodLabel(
   }
   return period.reason ? `${dateLabel} (${period.reason})` : dateLabel;
 }
+
+const EN_ORDINALS: Record<number, string> = {
+  1: '1st',
+  2: '2nd',
+  3: '3rd',
+  4: '4th',
+  5: '5th',
+};
+
+export function formatUnavailableWeeksLabel(weeks: readonly number[], lang: AppLang): string {
+  const sorted = [...new Set(weeks)]
+    .filter((w) => Number.isInteger(w) && w >= 1 && w <= 5)
+    .sort((a, b) => a - b);
+  if (sorted.length === 0) return '';
+  if (lang === 'ja') {
+    return `毎月 ${sorted.map((w) => `第${w}`).join('・')}日曜不可`;
+  }
+  return `Off: ${sorted.map((w) => EN_ORDINALS[w] ?? `${w}th`).join(', ')} Sun`;
+}

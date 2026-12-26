@@ -286,8 +286,19 @@ export function adjustAssignment(
     }
   }
 
-  // 新しいメンバーについて月内重複と最小間隔を確認する
+  // 新しいメンバーについて不可日・月内重複・最小間隔を確認する
   if (date) {
+    if (!newMember.isAvailableOn(date)) {
+      violations.push({
+        type: ViolationType.UNAVAILABLE_DATE,
+        severity: Severity.WARNING,
+        memberIds: [asMemberId(newMemberId)],
+        message: `${newMember.name} is not available on ${date}`,
+        messageKey: 'violations.unavailableDate',
+        messageParams: { name: newMember.name, date },
+      });
+    }
+
     const fiscalYear = getFiscalYear(new Date(date));
     const allFiscalYearSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
     const scheduleMonth = new Date(date).getMonth() + 1;
@@ -626,8 +637,19 @@ export function assignToVacantSlot(
     }
   }
 
-  // 月内重複と最小間隔を確認する
+  // 不可日・月内重複・最小間隔を確認する
   if (date) {
+    if (!newMember.isAvailableOn(date)) {
+      violations.push({
+        type: ViolationType.UNAVAILABLE_DATE,
+        severity: Severity.WARNING,
+        memberIds: [asMemberId(memberId)],
+        message: `${newMember.name} is not available on ${date}`,
+        messageKey: 'violations.unavailableDate',
+        messageParams: { name: newMember.name, date },
+      });
+    }
+
     const fiscalYear = getFiscalYear(new Date(date));
     const allFiscalYearSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
     const scheduleMonth = new Date(date).getMonth() + 1;

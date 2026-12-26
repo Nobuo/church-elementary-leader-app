@@ -23,6 +23,7 @@ export interface UpdateMemberInput {
   spouseId?: string | null;
   availableDates?: string[] | null;
   unavailablePeriods?: MemberUnavailabilityInput[];
+  unavailableWeeks?: number[];
   excludeFromAutoAssign?: boolean;
 }
 
@@ -52,6 +53,7 @@ export function updateMember(
   if (input.sameGenderOnly !== undefined) changes.sameGenderOnly = input.sameGenderOnly;
   if (input.availableDates !== undefined) changes.availableDates = input.availableDates;
   if (input.unavailablePeriods !== undefined) changes.unavailablePeriods = input.unavailablePeriods;
+  if (input.unavailableWeeks !== undefined) changes.unavailableWeeks = input.unavailableWeeks;
   if (input.excludeFromAutoAssign !== undefined)
     changes.excludeFromAutoAssign = input.excludeFromAutoAssign;
 
