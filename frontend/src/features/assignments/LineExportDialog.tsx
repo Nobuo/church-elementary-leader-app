@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, RotateCcw } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { LineExportLang } from '@/types/api';
+import type { LineExportLang, LineExportRange, LineExportResultDto } from '@/types/api';
 
 interface LineExportDialogProps {
   open: boolean;
@@ -24,22 +24,44 @@ const FORMAT_OPTIONS: {
   { value: 'en', id: 'btn-line-lang-en', labelKey: 'lineFormatEn' },
 ];
 
+const RANGE_OPTIONS: {
+  value: LineExportRange;
+  id: string;
+  labelKey: 'lineRange1m' | 'lineRange3m' | 'lineRange6m' | 'lineRangeAllFuture';
+}[] = [
+  { value: '1m', id: 'btn-line-range-1m', labelKey: 'lineRange1m' },
+  { value: '3m', id: 'btn-line-range-3m', labelKey: 'lineRange3m' },
+  { value: '6m', id: 'btn-line-range-6m', labelKey: 'lineRange6m' },
+  { value: 'all_future', id: 'btn-line-range-all-future', labelKey: 'lineRangeAllFuture' },
+];
+
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
 export function LineExportDialog({ open, year, month, onOpenChange }: LineExportDialogProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const [startYear, setStartYear] = useState(year);
+  const [startMonth, setStartMonth] = useState(month);
+  const [range, setRange] = useState<LineExportRange>('1m');
   const [format, setFormat] = useState<LineExportLang>('both');
+  const [meta, setMeta] = useState<Omit<LineExportResultDto, 'text'> | null>(null);
   const [generatedText, setGeneratedText] = useState('');
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // Sync defaults whenever dialog opens or stays closed with updated page year/month
   useEffect(() => {
     if (!open) {
-      setCopied(false);
+      setStartYear(year);
+      setStartMonth(month);
+      setRange('1m');
       setFormat('both');
+      setCopied(false);
       setErrorMessage(null);
+      setMeta(null);
     }
-  }, [open]);
+  }, [open, year, month]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,11 +71,18 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
     setCopied(false);
 
     void api
-      .exportLineText(year, month, format)
+      .exportLineText(startYear, startMonth, format, range)
       .then((res) => {
         if (cancelled) return;
         setGeneratedText(res.text);
         setDraft(res.text);
+        setMeta({
+          startYear: res.startYear,
+          startMonth: res.startMonth,
+          endYear: res.endYear,
+          endMonth: res.endMonth,
+          monthCount: res.monthCount,
+        });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -61,6 +90,7 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
         setErrorMessage(message);
         setGeneratedText('');
         setDraft('');
+        setMeta(null);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -69,7 +99,16 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
     return () => {
       cancelled = true;
     };
-  }, [open, year, month, format]);
+  }, [open, startYear, startMonth, format, range]);
+
+  const yearOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const minY = Math.min(year, startYear, currentYear) - 1;
+    const maxY = Math.max(year, startYear, currentYear) + 2;
+    const list: number[] = [];
+    for (let y = minY; y <= maxY; y++) list.push(y);
+    return list;
+  }, [year, startYear]);
 
   const handleCopy = async () => {
     try {
@@ -86,6 +125,47 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
     window.setTimeout(() => setCopied(false), 2000);
   };
 
+  const renderRangeSummary = () => {
+    if (loading || errorMessage || !meta) return null;
+    if (meta.monthCount === 0) {
+      return (
+        <div
+          id="line-range-summary"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800"
+        >
+          {t('lineRangeEmpty')}
+        </div>
+      );
+    }
+    let summaryText: string;
+    if (meta.startYear === meta.endYear && meta.startMonth === meta.endMonth) {
+      summaryText = t('lineRangeSummarySingle', {
+        year: meta.startYear,
+        month: meta.startMonth,
+      });
+    } else if (meta.startYear === meta.endYear) {
+      summaryText = t('lineRangeSummarySameYear', {
+        year: meta.startYear,
+        startMonth: meta.startMonth,
+        endMonth: meta.endMonth,
+        count: meta.monthCount,
+      });
+    } else {
+      summaryText = t('lineRangeSummaryCrossYear', {
+        startYear: meta.startYear,
+        startMonth: meta.startMonth,
+        endYear: meta.endYear,
+        endMonth: meta.endMonth,
+        count: meta.monthCount,
+      });
+    }
+    return (
+      <div id="line-range-summary" className="text-xs font-medium text-slate-600">
+        {summaryText}
+      </div>
+    );
+  };
+
   const isEdited = draft !== generatedText;
 
   return (
@@ -93,7 +173,7 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
       id="line-dialog"
       open={open}
       onOpenChange={onOpenChange}
-      title={t('exportLineTitle', { year, month })}
+      title={t('exportLineTitle')}
       maxWidthClass="max-w-2xl"
       closeLabel={t('close')}
       footer={
@@ -114,6 +194,66 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
       }
     >
       <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="line-start-year" className="text-xs font-medium text-slate-600">
+              {t('lineStartMonth')}
+            </label>
+            <select
+              id="line-start-year"
+              value={startYear}
+              onChange={(e) => setStartYear(Number(e.target.value))}
+              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-blue-400 focus:outline-none"
+            >
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {lang === 'ja' ? `${y}年` : String(y)}
+                </option>
+              ))}
+            </select>
+            <select
+              id="line-start-month"
+              value={startMonth}
+              onChange={(e) => setStartMonth(Number(e.target.value))}
+              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-blue-400 focus:outline-none"
+            >
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>
+                  {lang === 'ja' ? `${m}月` : String(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-slate-600">{t('lineRange')}</span>
+            <div
+              id="line-range-toggle"
+              className="inline-flex flex-wrap rounded-lg bg-slate-200/70 p-0.5"
+              role="group"
+              aria-label={t('lineRange')}
+            >
+              {RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  id={opt.id}
+                  type="button"
+                  aria-pressed={range === opt.value}
+                  onClick={() => setRange(opt.value)}
+                  className={cn(
+                    'rounded-md px-2 py-1 text-xs font-medium transition-all cursor-pointer',
+                    range === opt.value
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900',
+                  )}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             id="line-lang-toggle"
@@ -152,7 +292,10 @@ export function LineExportDialog({ open, year, month, onOpenChange }: LineExport
           </Button>
         </div>
 
-        <p className="text-xs text-slate-500">{t('lineEditHint')}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">{t('lineEditHint')}</p>
+          {renderRangeSummary()}
+        </div>
 
         {errorMessage && (
           <div

@@ -273,3 +273,73 @@ test('LINE note bilingual export from schedules page supports editing, format sw
   await page.click('#btn-close-line');
   await expect(page.locator('#line-dialog')).not.toBeVisible();
 });
+
+test('LINE note dialog supports start month and multi-month range selection (1m, 3m, 6m, all_future)', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  const fiscalYear = await page.locator('#fiscal-year').inputValue();
+  const year = parseInt(fiscalYear);
+
+  // 4月〜6月に割り当てを作成、7月はスケジュールのみ（割り当てなし）
+  for (const m of [4, 5, 6]) {
+    await seedSchedule(request, year, m);
+    await seedAssignments(request, year, m);
+  }
+  await seedSchedule(request, year, 7);
+
+  await page.click('[data-page="schedules"]');
+  await page.selectOption('#month-select', '4');
+  await page.click('#btn-export-line');
+
+  await expect(page.locator('#line-dialog')).toBeVisible();
+  const textarea = page.locator('#line-text');
+  await expect(textarea).not.toHaveValue('', { timeout: 5000 });
+
+  // 初期状態は1ヶ月分（4月のみ）
+  await expect(page.locator('#line-range-summary')).toContainText(`対象: ${year}年4月（1ヶ月分）`);
+
+  // 3ヶ月分を選択 -> 4〜6月がまとまって出力され、スプレッドシートURLは末尾に1回だけ
+  await page.click('#btn-line-range-3m');
+  await expect(page.locator('#line-range-summary')).toContainText(
+    `対象: ${year}年4月〜6月（3ヶ月分）`,
+    { timeout: 5000 },
+  );
+  const text3m = await textarea.inputValue();
+  expect(text3m).toContain(`📅 ${year}/4-6 Leader Schedule`);
+  expect(text3m).toContain(`📅 ${year}年4月〜6月 リーダー担当表`);
+  expect(text3m).toContain(`■ ${year}年4月`);
+  expect(text3m).toContain(`■ ${year}年5月`);
+  expect(text3m).toContain(`■ ${year}年6月`);
+  const sheetUrl =
+    'https://docs.google.com/spreadsheets/d/1nV9ezC2fJtKMiLJG9gDWgyiRJpZkzfBT8TzTFUc7tQY/edit?gid=0#gid=0';
+  expect(text3m.split(sheetUrl)).toHaveLength(2);
+  expect(text3m.endsWith(sheetUrl)).toBe(true);
+
+  // この月から未来全部を選択 -> 割り当てのある6月まで（7月は含まれない）
+  await page.click('#btn-line-range-all-future');
+  await expect(page.locator('#line-range-summary')).toContainText(
+    `対象: ${year}年4月〜6月（3ヶ月分）`,
+  );
+  const textAll = await textarea.inputValue();
+  expect(textAll).not.toContain(`■ ${year}年7月`);
+
+  // 開始月を5月に変更 -> 5月〜6月（2ヶ月分）になる
+  await page.selectOption('#line-start-month', '5');
+  await expect(page.locator('#line-range-summary')).toContainText(
+    `対象: ${year}年5月〜6月（2ヶ月分）`,
+    { timeout: 5000 },
+  );
+  const textFromMay = await textarea.inputValue();
+  expect(textFromMay).toContain(`📅 ${year}/5-6 Leader Schedule`);
+  expect(textFromMay).not.toContain(`■ ${year}年4月`);
+
+  // 編集してコピーできること
+  await textarea.fill(`${textFromMay}\n複数月テスト追記`);
+  await page.click('#btn-copy-line');
+  await expect(page.locator('#btn-copy-line')).toContainText('コピーしました');
+
+  await page.click('#btn-close-line');
+  await expect(page.locator('#line-dialog')).not.toBeVisible();
+});

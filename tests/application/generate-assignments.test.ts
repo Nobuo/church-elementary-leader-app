@@ -91,6 +91,7 @@ function createRepos(
         return d.getFullYear() === year && d.getMonth() + 1 === month;
       }),
     findByFiscalYear: () => allSchedules,
+    findFromDate: (startDate: string) => allSchedules.filter((s) => s.date >= startDate),
   };
 
   return { memberRepo, assignmentRepo, scheduleRepo };

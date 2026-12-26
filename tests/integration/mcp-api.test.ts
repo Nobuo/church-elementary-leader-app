@@ -189,6 +189,27 @@ describe('MCP API (/mcp)', () => {
       const bilingualText = (bilingualLineRes.structuredContent as { text: string }).text;
       expect(bilingualText).toContain('📅 2027/5 Leader Schedule');
       expect(bilingualText).toContain('📅 2027年5月 リーダー担当表');
+
+      // Generate June and verify range=all_future covers both May and June
+      await callTool('generate_monthly_schedule', { year: 2027, month: 6 });
+      await callTool('generate_monthly_assignments', { year: 2027, month: 6 });
+      const multiMonthRes = await callTool('export_line_message', {
+        year: 2027,
+        month: 5,
+        lang: 'both',
+        range: 'all_future',
+      });
+      const multiData = multiMonthRes.structuredContent as {
+        text: string;
+        startMonth: number;
+        endMonth: number;
+        monthCount: number;
+      };
+      expect(multiData.startMonth).toBe(5);
+      expect(multiData.endMonth).toBe(6);
+      expect(multiData.monthCount).toBe(2);
+      expect(multiData.text).toContain('📅 2027/5-6 Leader Schedule');
+      expect(multiData.text).toContain('📅 2027年5月〜6月 リーダー担当表');
     });
   });
 

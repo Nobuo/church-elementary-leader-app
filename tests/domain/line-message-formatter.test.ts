@@ -560,9 +560,6 @@ describe('formatLineMessage', () => {
         '',
         '* If any helper has a scheduling conflict, please let us know and we will adjust. For parents, please find a replacement on your own and let us know of any changes.',
         '',
-        "Here is the Junior Leader schedule. It's editable for everyone, so please fill in the student's name on the assigned date.",
-        JUNIOR_LEADER_SHEET_URL,
-        '',
         '📅 2026年12月 リーダー担当表',
         '',
         '12/6（日） 📚 1~3年と4~6年に分けてクラス',
@@ -578,12 +575,84 @@ describe('formatLineMessage', () => {
         '',
         '※ヘルパーの方で難しい日がありましたら教えてください。調整します。親の方はすみません、代わりの方をご自分で見つけていただき、変更したら教えてください。',
         '',
+        "Here is the Junior Leader schedule. It's editable for everyone, so please fill in the student's name on the assigned date.",
         '以下日直の表です誰でも編集できますので担当した方の日付に入力お願いします',
         JUNIOR_LEADER_SHEET_URL,
       ].join('\n');
 
       expect(result).toBe(expected);
       expect(result).not.toContain('12/13');
+      expect(result.split(JUNIOR_LEADER_SHEET_URL)).toHaveLength(2);
+    });
+
+    it('groups all English months first then all Japanese months with month headings and one sheet footer at the end', () => {
+      const alice = makeMember('Alice', { gradeGroup: GradeGroup.LOWER });
+      const bob = makeMember('Bob', { gradeGroup: GradeGroup.UPPER });
+      const carol = makeMember('Carol', { gradeGroup: GradeGroup.LOWER });
+      const members = new Map<MemberId, Member>([
+        [alice.id, alice],
+        [bob.id, bob],
+        [carol.id, carol],
+      ]);
+
+      const jan = makeSchedule('2027-01-10');
+      const feb = makeSchedule('2027-02-07');
+      const mar = makeSchedule('2027-03-07');
+
+      const assignments = [
+        Assignment.create(jan.id, 1, [alice.id, bob.id, carol.id]),
+        Assignment.create(feb.id, 1, [bob.id, carol.id, alice.id]),
+        Assignment.create(mar.id, 1, [carol.id, alice.id, bob.id]),
+      ];
+
+      const result = formatLineMessage(assignments, [jan, feb, mar], members, 2027, 1, 'both');
+
+      const enTitleIdx = result.indexOf('📅 2027/1-3 Leader Schedule');
+      const enJanIdx = result.indexOf('■ January 2027');
+      const enFebIdx = result.indexOf('■ February 2027');
+      const enMarIdx = result.indexOf('■ March 2027');
+      const jaTitleIdx = result.indexOf('📅 2027年1月〜3月 リーダー担当表');
+      const jaJanIdx = result.indexOf('■ 2027年1月');
+      const jaFebIdx = result.indexOf('■ 2027年2月');
+      const jaMarIdx = result.indexOf('■ 2027年3月');
+      const sheetIdx = result.indexOf(JUNIOR_LEADER_SHEET_URL);
+
+      expect(enTitleIdx).toBe(0);
+      expect(enJanIdx).toBeGreaterThan(enTitleIdx);
+      expect(enFebIdx).toBeGreaterThan(enJanIdx);
+      expect(enMarIdx).toBeGreaterThan(enFebIdx);
+      expect(jaTitleIdx).toBeGreaterThan(enMarIdx);
+      expect(jaJanIdx).toBeGreaterThan(jaTitleIdx);
+      expect(jaFebIdx).toBeGreaterThan(jaJanIdx);
+      expect(jaMarIdx).toBeGreaterThan(jaFebIdx);
+      expect(sheetIdx).toBeGreaterThan(jaMarIdx);
+      // Sheet URL appears only once at the very end
+      expect(result.split(JUNIOR_LEADER_SHEET_URL)).toHaveLength(2);
+      expect(result.endsWith(JUNIOR_LEADER_SHEET_URL)).toBe(true);
+    });
+
+    it('formats cross-year range titles correctly (e.g. 2026/12 to 2027/2)', () => {
+      const alice = makeMember('Alice');
+      const bob = makeMember('Bob');
+      const members = new Map<MemberId, Member>([
+        [alice.id, alice],
+        [bob.id, bob],
+      ]);
+
+      const dec = makeSchedule('2026-12-06');
+      const feb = makeSchedule('2027-02-07');
+      const assignments = [
+        Assignment.create(dec.id, 1, [alice.id, bob.id]),
+        Assignment.create(feb.id, 1, [bob.id, alice.id]),
+      ];
+
+      const result = formatLineMessage(assignments, [dec, feb], members, 2026, 12, 'both');
+      expect(result).toContain('📅 2026/12-2027/2 Leader Schedule');
+      expect(result).toContain('📅 2026年12月〜2027年2月 リーダー担当表');
+      expect(result).toContain('■ December 2026');
+      expect(result).toContain('■ February 2027');
+      expect(result).toContain('■ 2026年12月');
+      expect(result).toContain('■ 2027年2月');
     });
   });
 });
