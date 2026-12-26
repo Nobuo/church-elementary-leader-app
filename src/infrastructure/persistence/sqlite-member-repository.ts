@@ -20,6 +20,7 @@ interface MemberRow {
   available_dates: string | null;
   is_active: number;
   exclude_from_auto_assign?: number;
+  unavailable_weeks?: string | null;
 }
 
 interface MemberUnavailabilityRow {
@@ -40,6 +41,20 @@ function parseAvailableDates(json: string | null, memberId: string): string[] | 
   }
 }
 
+function parseUnavailableWeeks(json: string | null | undefined, memberId: string): number[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5)
+      .sort((a, b) => a - b);
+  } catch {
+    console.warn(`Invalid JSON in unavailable_weeks for member ${memberId}`);
+    return [];
+  }
+}
+
 function rowToMember(row: MemberRow, unavailablePeriods: MemberUnavailability[]): Member {
   return Member.reconstruct({
     id: asMemberId(row.id),
@@ -53,6 +68,7 @@ function rowToMember(row: MemberRow, unavailablePeriods: MemberUnavailability[])
     spouseId: row.spouse_id ? asMemberId(row.spouse_id) : null,
     availableDates: parseAvailableDates(row.available_dates, row.id),
     unavailablePeriods,
+    unavailableWeeks: parseUnavailableWeeks(row.unavailable_weeks, row.id),
     isActive: row.is_active === 1,
     excludeFromAutoAssign: row.exclude_from_auto_assign === 1,
   });
@@ -106,8 +122,8 @@ export class SqliteMemberRepository implements MemberRepository {
     this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO members (id, name, notes, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active, exclude_from_auto_assign)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO members (id, name, notes, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active, exclude_from_auto_assign, unavailable_weeks)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              name = excluded.name,
              notes = excluded.notes,
@@ -119,7 +135,8 @@ export class SqliteMemberRepository implements MemberRepository {
              spouse_id = excluded.spouse_id,
              available_dates = excluded.available_dates,
              is_active = excluded.is_active,
-             exclude_from_auto_assign = excluded.exclude_from_auto_assign`,
+             exclude_from_auto_assign = excluded.exclude_from_auto_assign,
+             unavailable_weeks = excluded.unavailable_weeks`,
         )
         .run(
           member.id,
@@ -134,6 +151,7 @@ export class SqliteMemberRepository implements MemberRepository {
           member.availableDates ? JSON.stringify(member.availableDates) : null,
           member.isActive ? 1 : 0,
           member.excludeFromAutoAssign ? 1 : 0,
+          JSON.stringify(member.unavailableWeeks),
         );
 
       this.db.prepare('DELETE FROM member_unavailabilities WHERE member_id = ?').run(member.id);

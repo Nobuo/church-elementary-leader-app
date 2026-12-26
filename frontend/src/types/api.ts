@@ -25,6 +25,7 @@ export interface MemberDto {
   spouseId: string | null;
   availableDates: string[] | null;
   unavailablePeriods: MemberUnavailabilityDto[];
+  unavailableWeeks: number[];
   isActive: boolean;
   excludeFromAutoAssign: boolean;
 }
@@ -41,6 +42,7 @@ export interface MemberFormInput {
   spouseId: string | null;
   availableDates: string[] | null;
   unavailablePeriods: MemberUnavailabilityDto[];
+  unavailableWeeks: number[];
 }
 
 export interface MemberCsvImportResult {
