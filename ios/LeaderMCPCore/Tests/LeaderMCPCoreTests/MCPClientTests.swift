@@ -133,4 +133,90 @@ final class MCPClientTests: XCTestCase {
             "当月重複"
         )
     }
+
+    private func readRequestBody(_ request: URLRequest) -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count > 0 {
+                data.append(buffer, count: count)
+            } else {
+                break
+            }
+        }
+        return data
+    }
+
+    func testExportLineMessageResultSendsLangAndRangeAndDecodesMetadata() async throws {
+        let session = makeMockSession()
+        MockURLProtocol.requestHandler = { [self] request in
+            let bodyData = readRequestBody(request)
+            let json = try JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
+            let params = json?["params"] as? [String: Any]
+            let args = params?["arguments"] as? [String: Any]
+            XCTAssertEqual(params?["name"] as? String, "export_line_message")
+            XCTAssertEqual(args?["year"] as? Int, 2027)
+            XCTAssertEqual(args?["month"] as? Int, 1)
+            XCTAssertEqual(args?["lang"] as? String, "both")
+            XCTAssertEqual(args?["range"] as? String, "all_future")
+
+            let inner = #"{"text":"📅 2027/1-3 Leader Schedule","startYear":2027,"startMonth":1,"endYear":2027,"endMonth":3,"monthCount":3}"#
+            let envelope: [String: Any] = [
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": [
+                    "content": [["type": "text", "text": inner]],
+                    "isError": false
+                ]
+            ]
+            let data = try JSONSerialization.data(withJSONObject: envelope)
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, data)
+        }
+
+        let client = try MCPClient(endpointString: "http://192.168.1.10:3000/mcp", authToken: "secret-123", session: session)
+        let result = try await client.exportLineMessageResult(year: 2027, month: 1, lang: .both, range: .allFuture)
+        XCTAssertEqual(result.text, "📅 2027/1-3 Leader Schedule")
+        XCTAssertEqual(result.startYear, 2027)
+        XCTAssertEqual(result.startMonth, 1)
+        XCTAssertEqual(result.endYear, 2027)
+        XCTAssertEqual(result.endMonth, 3)
+        XCTAssertEqual(result.monthCount, 3)
+        XCTAssertEqual(result.localizedRangeSummary(isJapanese: true), "対象: 2027年1月〜3月（3ヶ月分）")
+        XCTAssertEqual(result.localizedRangeSummary(isJapanese: false), "Included: 2027/1-3 (3 months)")
+    }
+
+    func testLineMessageResponseDTOBackwardsCompatibleWithoutMetadata() throws {
+        let json = #"{"text":"📅 2027年1月 リーダー担当表"}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(LineMessageResponseDTO.self, from: json)
+        XCTAssertEqual(decoded.text, "📅 2027年1月 リーダー担当表")
+        XCTAssertNil(decoded.monthCount)
+        XCTAssertNil(decoded.localizedRangeSummary(isJapanese: true))
+
+        let crossYear = LineMessageResponseDTO(
+            text: "",
+            startYear: 2026,
+            startMonth: 12,
+            endYear: 2027,
+            endMonth: 2,
+            monthCount: 3
+        )
+        XCTAssertEqual(crossYear.localizedRangeSummary(isJapanese: true), "対象: 2026年12月〜2027年2月（3ヶ月分）")
+        XCTAssertEqual(crossYear.localizedRangeSummary(isJapanese: false), "Included: 2026/12-2027/2 (3 months)")
+
+        let empty = LineMessageResponseDTO(
+            text: "",
+            startYear: 2027,
+            startMonth: 4,
+            endYear: 2027,
+            endMonth: 4,
+            monthCount: 0
+        )
+        XCTAssertEqual(empty.localizedRangeSummary(isJapanese: true), "選択した期間に割り当てがありません")
+    }
 }

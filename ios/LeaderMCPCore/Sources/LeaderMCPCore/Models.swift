@@ -407,8 +407,107 @@ public struct AssignmentCountsResponseDTO: Codable, Equatable, Sendable {
     public let unassignedWeeks: Int
 }
 
+public enum LineExportRange: String, CaseIterable, Identifiable, Codable, Sendable {
+    case oneMonth = "1m"
+    case threeMonths = "3m"
+    case sixMonths = "6m"
+    case allFuture = "all_future"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(isJapanese: Bool) -> String {
+        if isJapanese {
+            switch self {
+            case .oneMonth: return "1ヶ月"
+            case .threeMonths: return "3ヶ月"
+            case .sixMonths: return "6ヶ月"
+            case .allFuture: return "未来全部"
+            }
+        } else {
+            switch self {
+            case .oneMonth: return "1 mo"
+            case .threeMonths: return "3 mos"
+            case .sixMonths: return "6 mos"
+            case .allFuture: return "All future"
+            }
+        }
+    }
+}
+
+public enum LineExportLang: String, CaseIterable, Identifiable, Codable, Sendable {
+    case both = "both"
+    case ja = "ja"
+    case en = "en"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(isJapanese: Bool) -> String {
+        if isJapanese {
+            switch self {
+            case .both: return "英語＋日本語"
+            case .ja: return "日本語のみ"
+            case .en: return "英語のみ"
+            }
+        } else {
+            switch self {
+            case .both: return "EN + JA"
+            case .ja: return "Japanese"
+            case .en: return "English"
+            }
+        }
+    }
+}
+
 public struct LineMessageResponseDTO: Codable, Equatable, Sendable {
     public let text: String
+    public let startYear: Int?
+    public let startMonth: Int?
+    public let endYear: Int?
+    public let endMonth: Int?
+    public let monthCount: Int?
+
+    public init(
+        text: String,
+        startYear: Int? = nil,
+        startMonth: Int? = nil,
+        endYear: Int? = nil,
+        endMonth: Int? = nil,
+        monthCount: Int? = nil
+    ) {
+        self.text = text
+        self.startYear = startYear
+        self.startMonth = startMonth
+        self.endYear = endYear
+        self.endMonth = endMonth
+        self.monthCount = monthCount
+    }
+
+    public func localizedRangeSummary(isJapanese: Bool) -> String? {
+        guard let monthCount else { return nil }
+        if monthCount == 0 {
+            return isJapanese ? "選択した期間に割り当てがありません" : "No assignments found in this period"
+        }
+        guard let sy = startYear, let sm = startMonth, let ey = endYear, let em = endMonth else {
+            return nil
+        }
+        if isJapanese {
+            if sy == ey && sm == em {
+                return "対象: \(sy)年\(sm)月（1ヶ月分）"
+            }
+            if sy == ey {
+                return "対象: \(sy)年\(sm)月〜\(em)月（\(monthCount)ヶ月分）"
+            }
+            return "対象: \(sy)年\(sm)月〜\(ey)年\(em)月（\(monthCount)ヶ月分）"
+        } else {
+            if sy == ey && sm == em {
+                return "Included: \(sy)/\(sm) (1 month)"
+            }
+            if sy == ey {
+                return "Included: \(sy)/\(sm)-\(em) (\(monthCount) months)"
+            }
+            return "Included: \(sy)/\(sm)-\(ey)/\(em) (\(monthCount) months)"
+        }
+    }
 }
 
 public struct SuccessResponseDTO: Codable, Equatable, Sendable {

@@ -224,10 +224,37 @@ public final class MCPClient: @unchecked Sendable {
         return res.candidates
     }
 
-    public func exportLineMessage(year: Int, month: Int, lang: String = "ja") async throws -> String {
+    public func exportLineMessageResult(
+        year: Int,
+        month: Int,
+        lang: LineExportLang = .both,
+        range: LineExportRange = .oneMonth
+    ) async throws -> LineMessageResponseDTO {
+        try await callTool(
+            name: "export_line_message",
+            arguments: [
+                "year": year,
+                "month": month,
+                "lang": lang.rawValue,
+                "range": range.rawValue
+            ]
+        )
+    }
+
+    public func exportLineMessage(
+        year: Int,
+        month: Int,
+        lang: String = "ja",
+        range: LineExportRange = .oneMonth
+    ) async throws -> String {
         let res: LineMessageResponseDTO = try await callTool(
             name: "export_line_message",
-            arguments: ["year": year, "month": month, "lang": lang]
+            arguments: [
+                "year": year,
+                "month": month,
+                "lang": lang,
+                "range": range.rawValue
+            ]
         )
         return res.text
     }
