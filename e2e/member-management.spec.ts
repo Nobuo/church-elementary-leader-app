@@ -85,3 +85,43 @@ test('E1.7 language switch to English', async ({ page }) => {
   await expect(page.locator('#th-name')).toHaveText('Name');
   await expect(page.locator('#th-attributes')).toHaveText('Attributes');
 });
+
+test('register and edit member unavailable periods (month and date range) via UI', async ({
+  page,
+  request,
+}) => {
+  await seedStandardMembers(request);
+  await page.goto('/');
+  await page.waitForSelector('#members-body tr');
+
+  // 先頭メンバーの編集ダイアログを開く
+  await page.click('#members-body tr:first-child button:has-text("編集")');
+  await expect(page.locator('#member-dialog')).toBeVisible();
+
+  // 1. 月単位（2027年1月）を追加
+  await page.fill('#form-unavail-reason', '帰省');
+  await page.fill('#form-unavail-month', '2027-01');
+  await page.click('#btn-add-unavail-month');
+  await expect(page.locator('#unavail-list')).toContainText('2027年1月 (帰省)');
+
+  // 2. 日付・期間（2027-03-14 ~ 2027-03-21）を追加
+  await page.fill('#form-unavail-reason', '出張');
+  await page.fill('#form-unavail-start', '2027-03-14');
+  await page.fill('#form-unavail-end', '2027-03-21');
+  await page.click('#btn-add-unavail-range');
+  await expect(page.locator('#unavail-list')).toContainText('2027-03-14 ~ 2027-03-21 (出張)');
+
+  // 保存して一覧に「不可 2件」バッジが表示されることを確認
+  await page.click('#member-form button[type="submit"]');
+  await expect(page.locator('#member-dialog')).not.toBeVisible();
+  await expect(page.locator('#members-body tr:first-child')).toContainText('不可 2件');
+
+  // 再度開いて永続化を確認し、1件削除して保存
+  await page.click('#members-body tr:first-child button:has-text("編集")');
+  await expect(page.locator('#unavail-list li')).toHaveCount(2);
+  await page.locator('#unavail-list li').first().locator('button').click();
+  await expect(page.locator('#unavail-list li')).toHaveCount(1);
+  await page.click('#member-form button[type="submit"]');
+  await expect(page.locator('#member-dialog')).not.toBeVisible();
+  await expect(page.locator('#members-body tr:first-child')).toContainText('不可 1件');
+});

@@ -137,6 +137,46 @@ export function toggleEbt(
   return ok(toScheduleDto(toggled));
 }
 
+export type ScheduleFlag = 'exclusion' | 'event' | 'ebt' | 'splitClass';
+
+export function setScheduleFlag(
+  scheduleId: string,
+  flag: ScheduleFlag,
+  value: boolean,
+  scheduleRepo: ScheduleRepository,
+  dryRun = false,
+): Result<{ before: ScheduleDto; after: ScheduleDto; applied: boolean; dryRun: boolean }> {
+  const schedule = scheduleRepo.findById(asScheduleId(scheduleId));
+  if (!schedule) return { ok: false, error: 'Schedule not found' };
+
+  let updated: Schedule;
+  switch (flag) {
+    case 'exclusion':
+      updated = schedule.setExcluded(value);
+      break;
+    case 'event':
+      updated = schedule.setEvent(value);
+      break;
+    case 'ebt':
+      updated = schedule.setEbt(value);
+      break;
+    case 'splitClass':
+      updated = schedule.setSplitClass(value);
+      break;
+  }
+
+  if (!dryRun) {
+    scheduleRepo.save(updated);
+  }
+
+  return ok({
+    before: toScheduleDto(schedule),
+    after: toScheduleDto(updated),
+    applied: !dryRun,
+    dryRun,
+  });
+}
+
 export function toggleSplitClass(
   scheduleId: string,
   scheduleRepo: ScheduleRepository,

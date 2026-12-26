@@ -33,10 +33,24 @@ export function isValidMonth(v: number): boolean {
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
 export function isValidDateString(v: string): boolean {
   if (!DATE_PATTERN.test(v)) return false;
   const [y, m, d] = v.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+export function monthToDateRange(yearMonth: string): { startDate: string; endDate: string } | null {
+  if (!YEAR_MONTH_PATTERN.test(yearMonth)) return null;
+  const [year, month] = yearMonth.split('-').map(Number);
+  if (!isValidYear(year) || !isValidMonth(month)) return null;
+  const lastDay = new Date(year, month, 0).getDate();
+  const mm = String(month).padStart(2, '0');
+  const dd = String(lastDay).padStart(2, '0');
+  return {
+    startDate: `${year}-${mm}-01`,
+    endDate: `${year}-${mm}-${dd}`,
+  };
 }

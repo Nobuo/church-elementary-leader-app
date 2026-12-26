@@ -6,6 +6,7 @@ import { registerMember } from '@application/use-cases/register-member';
 import { updateMember } from '@application/use-cases/update-member';
 import { deactivateMember, reactivateMember } from '@application/use-cases/deactivate-member';
 import { listMembers } from '@application/use-cases/list-members';
+import { manageMemberUnavailability } from '@application/use-cases/manage-member-unavailability';
 import { formatMemberCsv } from '@domain/services/member-csv-formatter';
 import { importMembersCsv } from '@application/use-cases/import-members-csv';
 
@@ -73,6 +74,42 @@ export function createMemberController(memberRepo: MemberRepository): Router {
 
   router.post('/:id/reactivate', (req: Request, res: Response) => {
     const result = reactivateMember(String(req.params.id), memberRepo);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json(result.value);
+  });
+
+  router.post('/:id/unavailabilities', (req: Request, res: Response) => {
+    const { month, startDate, endDate, reason } = req.body ?? {};
+    const result = manageMemberUnavailability(
+      {
+        action: 'add',
+        memberId: String(req.params.id),
+        month: typeof month === 'string' ? month : undefined,
+        startDate: typeof startDate === 'string' ? startDate : undefined,
+        endDate: typeof endDate === 'string' ? endDate : undefined,
+        periodReason: typeof reason === 'string' ? reason : undefined,
+      },
+      memberRepo,
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result.value);
+  });
+
+  router.delete('/:id/unavailabilities/:unavailabilityId', (req: Request, res: Response) => {
+    const result = manageMemberUnavailability(
+      {
+        action: 'remove',
+        memberId: String(req.params.id),
+        unavailabilityId: String(req.params.unavailabilityId),
+      },
+      memberRepo,
+    );
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;

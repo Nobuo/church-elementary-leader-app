@@ -1,6 +1,6 @@
 import { Result, ok, err } from '@shared/result';
 import { asMemberId } from '@shared/types';
-import { Member, CreateMemberInput } from '@domain/entities/member';
+import { Member, CreateMemberInput, MemberUnavailabilityInput } from '@domain/entities/member';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { MemberType } from '@domain/value-objects/member-type';
 import { MemberDto, toMemberDto } from '@application/dto/member-dto';
@@ -21,6 +21,7 @@ export interface RegisterMemberInput {
   sameGenderOnly: boolean;
   spouseId?: string | null;
   availableDates?: string[] | null;
+  unavailablePeriods?: MemberUnavailabilityInput[];
   excludeFromAutoAssign?: boolean;
 }
 
@@ -56,6 +57,7 @@ export function registerMember(
     sameGenderOnly: input.sameGenderOnly,
     spouseId,
     availableDates: input.availableDates ?? null,
+    unavailablePeriods: input.unavailablePeriods ?? [],
     excludeFromAutoAssign: input.excludeFromAutoAssign ?? false,
   };
 

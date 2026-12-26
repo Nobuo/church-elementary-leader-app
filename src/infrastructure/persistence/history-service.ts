@@ -19,8 +19,17 @@ export interface HistoryEntryDto {
 export interface SnapshotPayload {
   version: 1;
   members: MemberRow[];
+  member_unavailabilities?: MemberUnavailabilityRow[];
   schedules: ScheduleRow[];
   assignments: AssignmentRow[];
+}
+
+interface MemberUnavailabilityRow {
+  id: string;
+  member_id: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
 }
 
 interface MemberRow {
@@ -88,11 +97,15 @@ export class HistoryService {
 
   buildSnapshotPayload(): SnapshotPayload {
     const members = this.db.prepare('SELECT * FROM members').all() as MemberRow[];
+    const member_unavailabilities = this.db
+      .prepare('SELECT * FROM member_unavailabilities')
+      .all() as MemberUnavailabilityRow[];
     const schedules = this.db.prepare('SELECT * FROM schedules').all() as ScheduleRow[];
     const assignments = this.db.prepare('SELECT * FROM assignments').all() as AssignmentRow[];
     return {
       version: 1,
       members,
+      member_unavailabilities,
       schedules,
       assignments,
     };
@@ -186,7 +199,9 @@ export class HistoryService {
     this.db.exec('PRAGMA foreign_keys = OFF');
     try {
       this.db.transaction(() => {
-        this.db.exec('DELETE FROM assignments; DELETE FROM schedules; DELETE FROM members;');
+        this.db.exec(
+          'DELETE FROM assignments; DELETE FROM schedules; DELETE FROM member_unavailabilities; DELETE FROM members;',
+        );
 
         const insertMember = this.db.prepare(
           `INSERT INTO members
@@ -208,6 +223,16 @@ export class HistoryService {
             m.notes ?? '',
             m.exclude_from_auto_assign ?? 0,
           );
+        }
+
+        if (payload.member_unavailabilities && payload.member_unavailabilities.length > 0) {
+          const insertUnavail = this.db.prepare(
+            `INSERT INTO member_unavailabilities (id, member_id, start_date, end_date, reason)
+             VALUES (?, ?, ?, ?, ?)`,
+          );
+          for (const u of payload.member_unavailabilities) {
+            insertUnavail.run(u.id, u.member_id, u.start_date, u.end_date, u.reason ?? '');
+          }
         }
 
         const insertSchedule = this.db.prepare(

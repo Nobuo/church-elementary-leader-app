@@ -75,6 +75,7 @@ export function createServer(
         assignmentRepo,
         options.mcpAuthToken,
         historyService,
+        options.db,
       ),
     );
   }
@@ -84,7 +85,7 @@ export function createServer(
     const db = options.db;
     app.delete('/api/test/reset', (_req, res) => {
       db.exec(
-        'DELETE FROM assignments; DELETE FROM schedules; DELETE FROM members; DELETE FROM history_snapshots;',
+        'DELETE FROM assignments; DELETE FROM schedules; DELETE FROM member_unavailabilities; DELETE FROM members; DELETE FROM history_snapshots;',
       );
       res.json({ success: true });
     });

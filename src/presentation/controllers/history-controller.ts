@@ -18,6 +18,8 @@ function describeApiAction(req: Request): string {
         : '';
 
   if (fullPath === '/api/members' && method === 'POST') return 'register_member';
+  if (fullPath.startsWith('/api/members/') && fullPath.includes('/unavailabilities'))
+    return 'manage_member_unavailability';
   if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/deactivate'))
     return 'deactivate_member';
   if (fullPath.startsWith('/api/members/') && fullPath.endsWith('/reactivate'))

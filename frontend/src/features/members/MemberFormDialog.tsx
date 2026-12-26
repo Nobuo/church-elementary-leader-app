@@ -3,6 +3,10 @@ import { Plus, X } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import {
+  formatUnavailablePeriodLabel,
+  monthToDateRange,
+} from '@/features/members/unavailability-format';
 import type {
   Gender,
   GradeGroup,
@@ -10,6 +14,7 @@ import type {
   MemberFormInput,
   MemberLanguage,
   MemberType,
+  MemberUnavailabilityDto,
 } from '@/types/api';
 
 interface MemberFormDialogProps {
@@ -27,7 +32,7 @@ export function MemberFormDialog({
   allMembers,
   onSubmit,
 }: MemberFormDialogProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
 
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
@@ -41,6 +46,12 @@ export function MemberFormDialog({
   const [allDates, setAllDates] = useState(true);
   const [dates, setDates] = useState<string[]>([]);
   const [dateInput, setDateInput] = useState('');
+  const [unavailablePeriods, setUnavailablePeriods] = useState<MemberUnavailabilityDto[]>([]);
+  const [unavailMonth, setUnavailMonth] = useState('');
+  const [unavailStart, setUnavailStart] = useState('');
+  const [unavailEnd, setUnavailEnd] = useState('');
+  const [unavailReason, setUnavailReason] = useState('');
+  const [unavailError, setUnavailError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -61,7 +72,20 @@ export function MemberFormDialog({
       setAllDates(true);
       setDates([]);
     }
+    setUnavailablePeriods(
+      (member?.unavailablePeriods ?? []).map((p) => ({
+        id: p.id,
+        startDate: p.startDate,
+        endDate: p.endDate,
+        reason: p.reason,
+      })),
+    );
     setDateInput('');
+    setUnavailMonth('');
+    setUnavailStart('');
+    setUnavailEnd('');
+    setUnavailReason('');
+    setUnavailError('');
   }, [open, member]);
 
   const spouseCandidates = allMembers.filter(
@@ -82,6 +106,48 @@ export function MemberFormDialog({
     setDates((prev) => prev.filter((d) => d !== target));
   };
 
+  const handleAddUnavailableMonth = () => {
+    setUnavailError('');
+    if (!unavailMonth) return;
+    const range = monthToDateRange(unavailMonth);
+    if (!range) return;
+    const next: MemberUnavailabilityDto = {
+      startDate: range.startDate,
+      endDate: range.endDate,
+      reason: unavailReason.trim(),
+    };
+    setUnavailablePeriods((prev) =>
+      [...prev, next].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    );
+    setUnavailMonth('');
+    setUnavailReason('');
+  };
+
+  const handleAddUnavailableRange = () => {
+    setUnavailError('');
+    if (!unavailStart) return;
+    const endDate = unavailEnd || unavailStart;
+    if (unavailStart > endDate) {
+      setUnavailError(t('unavailableInvalidRange'));
+      return;
+    }
+    const next: MemberUnavailabilityDto = {
+      startDate: unavailStart,
+      endDate,
+      reason: unavailReason.trim(),
+    };
+    setUnavailablePeriods((prev) =>
+      [...prev, next].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    );
+    setUnavailStart('');
+    setUnavailEnd('');
+    setUnavailReason('');
+  };
+
+  const handleRemoveUnavailable = (index: number) => {
+    setUnavailablePeriods((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -97,6 +163,7 @@ export function MemberFormDialog({
         excludeFromAutoAssign,
         spouseId: memberType === 'PARENT_COUPLE' && spouseId ? spouseId : null,
         availableDates: allDates || dates.length === 0 ? null : dates,
+        unavailablePeriods,
       };
       await onSubmit(payload, member?.id);
     } finally {
@@ -306,6 +373,104 @@ export function MemberFormDialog({
                 </ul>
               )}
             </div>
+          )}
+        </div>
+
+        <div className="space-y-2.5 rounded-lg border border-slate-200 p-3">
+          <div>
+            <div className="text-xs font-semibold text-slate-700">{t('unavailablePeriods')}</div>
+            <p className="text-[11px] text-slate-500">{t('unavailablePeriodsHint')}</p>
+          </div>
+
+          <input
+            id="form-unavail-reason"
+            type="text"
+            maxLength={200}
+            value={unavailReason}
+            onChange={(e) => setUnavailReason(e.target.value)}
+            placeholder={t('unavailableReasonPlaceholder')}
+            className={fieldClass}
+          />
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-medium text-slate-600">
+              {t('unavailableMonthLabel')}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="form-unavail-month"
+                type="month"
+                value={unavailMonth}
+                onChange={(e) => setUnavailMonth(e.target.value)}
+                className={fieldClass}
+              />
+              <Button
+                id="btn-add-unavail-month"
+                variant="outline"
+                size="sm"
+                onClick={handleAddUnavailableMonth}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('addUnavailableMonth')}</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-medium text-slate-600">
+              {t('unavailableRangeLabel')}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <input
+                id="form-unavail-start"
+                type="date"
+                value={unavailStart}
+                onChange={(e) => setUnavailStart(e.target.value)}
+                className={fieldClass}
+              />
+              <span className="text-xs text-slate-400">~</span>
+              <input
+                id="form-unavail-end"
+                type="date"
+                value={unavailEnd}
+                onChange={(e) => setUnavailEnd(e.target.value)}
+                className={fieldClass}
+              />
+              <Button
+                id="btn-add-unavail-range"
+                variant="outline"
+                size="sm"
+                onClick={handleAddUnavailableRange}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('addUnavailableRange')}</span>
+              </Button>
+            </div>
+          </div>
+
+          {unavailError && <p className="text-xs text-red-600">{unavailError}</p>}
+
+          {unavailablePeriods.length > 0 && (
+            <ul id="unavail-list" className="flex flex-wrap gap-1.5 pt-1">
+              {unavailablePeriods.map((p, idx) => (
+                <li
+                  key={p.id ?? `${p.startDate}-${p.endDate}-${idx}`}
+                  data-start-date={p.startDate}
+                  data-end-date={p.endDate}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
+                >
+                  <span>{formatUnavailablePeriodLabel(p, lang)}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveUnavailable(idx)}
+                    aria-label={`Remove ${p.startDate}`}
+                    className="rounded p-0.5 text-amber-600 hover:bg-red-100 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 

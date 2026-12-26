@@ -1,5 +1,6 @@
 import { Result, ok, err } from '@shared/result';
 import { MemberId, asMemberId } from '@shared/types';
+import { MemberUnavailabilityInput } from '@domain/entities/member';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { MemberType } from '@domain/value-objects/member-type';
 import { MemberDto, toMemberDto } from '@application/dto/member-dto';
@@ -21,6 +22,7 @@ export interface UpdateMemberInput {
   sameGenderOnly?: boolean;
   spouseId?: string | null;
   availableDates?: string[] | null;
+  unavailablePeriods?: MemberUnavailabilityInput[];
   excludeFromAutoAssign?: boolean;
 }
 
@@ -49,6 +51,7 @@ export function updateMember(
   if (input.memberType !== undefined) changes.memberType = input.memberType;
   if (input.sameGenderOnly !== undefined) changes.sameGenderOnly = input.sameGenderOnly;
   if (input.availableDates !== undefined) changes.availableDates = input.availableDates;
+  if (input.unavailablePeriods !== undefined) changes.unavailablePeriods = input.unavailablePeriods;
   if (input.excludeFromAutoAssign !== undefined)
     changes.excludeFromAutoAssign = input.excludeFromAutoAssign;
 

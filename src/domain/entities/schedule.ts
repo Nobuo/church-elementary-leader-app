@@ -98,10 +98,24 @@ export class Schedule {
     });
   }
 
+  setEvent(isEvent: boolean): Schedule {
+    return new Schedule({
+      ...this,
+      isEvent,
+    });
+  }
+
   toggleEbt(): Schedule {
     return new Schedule({
       ...this,
       isEbt: !this.isEbt,
+    });
+  }
+
+  setEbt(isEbt: boolean): Schedule {
+    return new Schedule({
+      ...this,
+      isEbt,
     });
   }
 
@@ -114,11 +128,14 @@ export class Schedule {
   }
 
   toggleSplitClass(): Schedule {
-    const newIsSplit = !this.isSplitClass;
+    return this.setSplitClass(!this.isSplitClass);
+  }
+
+  setSplitClass(isSplitClass: boolean): Schedule {
     return new Schedule({
       ...this,
-      isSplitClass: newIsSplit,
-      splitType: newIsSplit ? (this.splitType ?? 'standard') : null,
+      isSplitClass,
+      splitType: isSplitClass ? (this.splitType ?? 'standard') : null,
     });
   }
 

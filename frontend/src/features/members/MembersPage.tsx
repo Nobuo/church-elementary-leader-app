@@ -333,11 +333,20 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                         data-label={t('availableDates')}
                         className="px-4 py-3 align-middle text-xs text-slate-700"
                       >
-                        {m.availableDates ? (
-                          <Badge variant="slate">{datesLabel}</Badge>
-                        ) : (
-                          datesLabel
-                        )}
+                        <div className="flex flex-wrap items-center gap-1">
+                          {m.availableDates ? (
+                            <Badge variant="slate">{datesLabel}</Badge>
+                          ) : (
+                            <span>{datesLabel}</span>
+                          )}
+                          {m.unavailablePeriods && m.unavailablePeriods.length > 0 && (
+                            <Badge variant="orange">
+                              {t('unavailablePeriodsBadge', {
+                                count: m.unavailablePeriods.length,
+                              })}
+                            </Badge>
+                          )}
+                        </div>
                       </td>
 
                       <td data-label={t('status')} className="px-4 py-3 align-middle">
