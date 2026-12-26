@@ -6,6 +6,13 @@ export type SplitType = 'standard' | 'senior_discussion';
 export type LeaderCount = 3 | 4;
 export type AppLang = 'ja' | 'en';
 
+export interface MemberUnavailabilityDto {
+  id?: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}
+
 export interface MemberDto {
   id: string;
   name: string;
@@ -17,6 +24,7 @@ export interface MemberDto {
   sameGenderOnly: boolean;
   spouseId: string | null;
   availableDates: string[] | null;
+  unavailablePeriods: MemberUnavailabilityDto[];
   isActive: boolean;
   excludeFromAutoAssign: boolean;
 }
@@ -32,6 +40,7 @@ export interface MemberFormInput {
   excludeFromAutoAssign: boolean;
   spouseId: string | null;
   availableDates: string[] | null;
+  unavailablePeriods: MemberUnavailabilityDto[];
 }
 
 export interface MemberCsvImportResult {

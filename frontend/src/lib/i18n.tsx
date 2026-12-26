@@ -153,6 +153,15 @@ const MESSAGES = {
     days: '日',
     addDate: '追加',
     allDatesAvailable: '全日参加可',
+    unavailablePeriods: 'お休み・不可期間',
+    unavailablePeriodsHint: '特定の日・月・期間だけ担当不可にする場合に登録します',
+    addUnavailableMonth: '月を追加',
+    addUnavailableRange: '期間を追加',
+    unavailableMonthLabel: '月で指定',
+    unavailableRangeLabel: '日付・期間で指定',
+    unavailableReasonPlaceholder: '理由（任意：帰省・出張など）',
+    unavailablePeriodsBadge: '不可 {count}件',
+    unavailableInvalidRange: '開始日は終了日以前の日付を指定してください',
     'violations.languageCoverage': '{missing}の言語カバーがありません',
     'violations.sameGender': '{name}は同性ペアが必要です',
     'violations.monthlyDuplicate': '当月に既に割り当てられています',
@@ -170,6 +179,7 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
     'violations.gradeGroupMismatch':
       '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
+    'violations.unavailableDate': '{name}さんは{date}に参加不可（お休み）設定があります',
     'violations.tooMany': '多すぎ',
     'violations.tooFew': '少なすぎ',
     upperShort: '高',
@@ -348,6 +358,16 @@ const MESSAGES = {
     days: ' days',
     addDate: 'Add',
     allDatesAvailable: 'Available all days',
+    unavailablePeriods: 'Unavailable Periods',
+    unavailablePeriodsHint:
+      'Block specific dates, months, or ranges from auto-assign and suggestions',
+    addUnavailableMonth: 'Add Month',
+    addUnavailableRange: 'Add Period',
+    unavailableMonthLabel: 'By Month',
+    unavailableRangeLabel: 'By Date / Range',
+    unavailableReasonPlaceholder: 'Reason (optional: travel, etc.)',
+    unavailablePeriodsBadge: '{count} blocked',
+    unavailableInvalidRange: 'Start date must be on or before end date',
     'violations.languageCoverage': 'Group lacks {missing} language coverage',
     'violations.sameGender': '{name} requires same-gender pairing',
     'violations.monthlyDuplicate': 'Member is already assigned this month',
@@ -366,6 +386,7 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
     'violations.gradeGroupMismatch':
       '{name} is registered as {registered} but assigned to {assigned} slot',
+    'violations.unavailableDate': '{name} is marked unavailable on {date}',
     'violations.tooMany': 'too many',
     'violations.tooFew': 'too few',
     upperShort: 'U',
@@ -407,11 +428,15 @@ const HISTORY_ACTION_LABELS: Record<AppLang, Record<string, string>> = {
     toggle_schedule_ebt: 'EBT日切替の前',
     toggle_schedule_split_class: '分級日切替の前',
     toggle_schedule_splitClass: '分級日切替の前',
+    set_schedule_flag: 'スケジュール設定変更の前',
     set_schedule_event_name: 'イベント名変更の前',
     update_schedule_split_type: '分級タイプ変更の前',
     update_schedule_leader_count: 'リーダー人数変更の前',
     generate_monthly_assignments: '割り当て自動生成の前',
     adjust_assignment: 'メンバー交代の前',
+    swap_assignments: 'メンバー入れ替えの前',
+    update_day_plan: '日別編成一括変更の前',
+    manage_member_unavailability: '不可期間変更の前',
     unassign_member: '担当解除の前',
     assign_to_vacant_slot: '空き枠割り当ての前',
     create_assignment_group: 'グループ作成の前',
@@ -429,11 +454,15 @@ const HISTORY_ACTION_LABELS: Record<AppLang, Record<string, string>> = {
     toggle_schedule_ebt: 'Before toggling EBT',
     toggle_schedule_split_class: 'Before toggling split class',
     toggle_schedule_splitClass: 'Before toggling split class',
+    set_schedule_flag: 'Before updating schedule flag',
     set_schedule_event_name: 'Before updating event name',
     update_schedule_split_type: 'Before updating split type',
     update_schedule_leader_count: 'Before updating leader count',
     generate_monthly_assignments: 'Before auto-generating assignments',
     adjust_assignment: 'Before replacing member',
+    swap_assignments: 'Before swapping assignments',
+    update_day_plan: 'Before updating day plan',
+    manage_member_unavailability: 'Before updating unavailable period',
     unassign_member: 'Before unassigning member',
     assign_to_vacant_slot: 'Before assigning to vacant slot',
     create_assignment_group: 'Before creating assignment group',
@@ -495,12 +524,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         ? `版 #${targetId} へ復元する直前のバックアップ`
         : `Auto-backup before restoring #${targetId}`;
     }
-    const match = action.match(/^([a-zA-Z0-9_]+)(?:\s*\((.+)\))?$/);
+    const [head, reason] = action.split(' — ', 2);
+    const match = head.match(/^([a-zA-Z0-9_]+)(?:\s*\((.+)\))?$/);
     if (match) {
       const base = match[1];
       const detail = match[2];
       const label = HISTORY_ACTION_LABELS[lang]?.[base] ?? base;
-      return detail ? `${label} (${detail})` : label;
+      const formatted = detail ? `${label} (${detail})` : label;
+      return reason ? `${formatted} — ${reason}` : formatted;
     }
     return action;
   };

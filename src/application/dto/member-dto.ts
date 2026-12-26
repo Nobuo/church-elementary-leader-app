@@ -1,5 +1,12 @@
 import { Member } from '@domain/entities/member';
 
+export interface MemberUnavailabilityDto {
+  id: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}
+
 export interface MemberDto {
   id: string;
   name: string;
@@ -11,6 +18,7 @@ export interface MemberDto {
   sameGenderOnly: boolean;
   spouseId: string | null;
   availableDates: string[] | null;
+  unavailablePeriods: MemberUnavailabilityDto[];
   isActive: boolean;
   excludeFromAutoAssign: boolean;
 }
@@ -27,6 +35,12 @@ export function toMemberDto(member: Member): MemberDto {
     sameGenderOnly: member.sameGenderOnly,
     spouseId: member.spouseId,
     availableDates: member.availableDates ? [...member.availableDates] : null,
+    unavailablePeriods: member.unavailablePeriods.map((p) => ({
+      id: p.id,
+      startDate: p.startDate,
+      endDate: p.endDate,
+      reason: p.reason,
+    })),
     isActive: member.isActive,
     excludeFromAutoAssign: member.excludeFromAutoAssign,
   };

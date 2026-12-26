@@ -182,4 +182,303 @@ describe('MCP API (/mcp)', () => {
       expect((lineRes.structuredContent as { text: string }).text).toContain('2027');
     });
   });
+
+  describe('MCP annotations, explicit flags, atomic dryRun tools, and audit reason', () => {
+    it('exposes MCP tool annotations on every tool in tools/list', async () => {
+      const toolsRes = await mcpCall('tools/list').expect(200);
+      const tools = toolsRes.body.result.tools as Array<{
+        name: string;
+        annotations?: {
+          readOnlyHint: boolean;
+          destructiveHint: boolean;
+          idempotentHint: boolean;
+          openWorldHint: boolean;
+        };
+      }>;
+      expect(tools.length).toBeGreaterThanOrEqual(28);
+
+      for (const tool of tools) {
+        expect(tool.annotations, `missing annotations on ${tool.name}`).toBeDefined();
+        expect(typeof tool.annotations!.readOnlyHint).toBe('boolean');
+        expect(typeof tool.annotations!.destructiveHint).toBe('boolean');
+        expect(typeof tool.annotations!.idempotentHint).toBe('boolean');
+      }
+
+      const byName = new Map(tools.map((tool) => [tool.name, tool]));
+      expect(byName.get('list_assignments')?.annotations?.readOnlyHint).toBe(true);
+      expect(byName.get('update_day_plan')?.annotations?.readOnlyHint).toBe(false);
+      expect(byName.get('update_day_plan')?.annotations?.idempotentHint).toBe(true);
+      expect(byName.get('set_schedule_flag')?.annotations?.idempotentHint).toBe(true);
+      expect(byName.get('delete_monthly_assignments')?.annotations?.destructiveHint).toBe(true);
+      expect(byName.get('swap_assignments')?.annotations).toBeDefined();
+      expect(byName.get('manage_member_unavailability')?.annotations).toBeDefined();
+    });
+
+    it('supports explicit set_schedule_flag and toggle_schedule_flag with explicit value + dryRun', async () => {
+      const genSched = await callTool('generate_monthly_schedule', { year: 2027, month: 6 });
+      const scheduleId = (genSched.structuredContent as { schedules: Array<{ id: string }> })
+        .schedules[0].id;
+
+      // dryRun では DB を変更しない
+      const preview = await callTool('set_schedule_flag', {
+        id: scheduleId,
+        flag: 'splitClass',
+        value: true,
+        dryRun: true,
+      });
+      expect(preview.isError).toBe(false);
+      const previewData = preview.structuredContent as {
+        dryRun: boolean;
+        applied: boolean;
+        before: { isSplitClass: boolean };
+        after: { isSplitClass: boolean };
+      };
+      expect(previewData.dryRun).toBe(true);
+      expect(previewData.applied).toBe(false);
+      expect(previewData.before.isSplitClass).toBe(false);
+      expect(previewData.after.isSplitClass).toBe(true);
+
+      // 実際にはまだ false のまま
+      const check1 = await callTool('list_schedules', { year: 2027, month: 6 });
+      expect(
+        (check1.structuredContent as { schedules: Array<{ isSplitClass: boolean }> }).schedules[0]
+          .isSplitClass,
+      ).toBe(false);
+
+      // 明示指定で2回呼んでもべき等
+      await callTool('set_schedule_flag', { id: scheduleId, flag: 'splitClass', value: true });
+      const second = await callTool('set_schedule_flag', {
+        id: scheduleId,
+        flag: 'splitClass',
+        value: true,
+      });
+      expect(
+        (second.structuredContent as { after: { isSplitClass: boolean } }).after.isSplitClass,
+      ).toBe(true);
+
+      // toggle_schedule_flag でも明示 value が効く
+      const explicitToggle = await callTool('toggle_schedule_flag', {
+        id: scheduleId,
+        flag: 'splitClass',
+        value: false,
+      });
+      expect((explicitToggle.structuredContent as { isSplitClass: boolean }).isSplitClass).toBe(
+        false,
+      );
+    });
+
+    it('supports update_day_plan with dryRun preview, atomic execution, reason audit log, and single-step restore', async () => {
+      // 履歴有効な独立サーバーで検証
+      const { createDatabase } = await import('@infrastructure/persistence/database');
+      const { SqliteMemberRepository } =
+        await import('@infrastructure/persistence/sqlite-member-repository');
+      const { SqliteScheduleRepository } =
+        await import('@infrastructure/persistence/sqlite-schedule-repository');
+      const { SqliteAssignmentRepository } =
+        await import('@infrastructure/persistence/sqlite-assignment-repository');
+      const { createServer } = await import('@presentation/server');
+      const supertest = (await import('supertest')).default;
+
+      const db = createDatabase(':memory:');
+      try {
+        const app = createServer(
+          new SqliteMemberRepository(db),
+          new SqliteScheduleRepository(db),
+          new SqliteAssignmentRepository(db),
+          { db, mcpAuthToken: TEST_TOKEN },
+        );
+        const req = supertest(app);
+        const members = await seedStandardMembers(req);
+
+        const call = async (name: string, args: Record<string, unknown> = {}) => {
+          const res = await req
+            .post('/mcp')
+            .set('Authorization', `Bearer ${TEST_TOKEN}`)
+            .send({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name, arguments: args },
+            })
+            .expect(200);
+          return res.body.result as { structuredContent: unknown; isError: boolean };
+        };
+
+        const schedRes = await call('generate_monthly_schedule', { year: 2027, month: 4 });
+        const target = (
+          schedRes.structuredContent as { schedules: Array<{ id: string; date: string }> }
+        ).schedules[0];
+
+        // まず分級日にして割り当て生成
+        await call('set_schedule_flag', { id: target.id, flag: 'splitClass', value: true });
+        await call('generate_monthly_assignments', { year: 2027, month: 4 });
+
+        const histBeforeDryRun = (
+          (await call('list_history')).structuredContent as { entries: unknown[] }
+        ).entries.length;
+
+        // dryRun: 分級→合同へ変更＋3名指定をプレビュー（DB/履歴を変更しない）
+        const dryRes = await call('update_day_plan', {
+          date: target.date,
+          mode: 'combined',
+          leaderCount: 3,
+          memberIds: [members[0].id, members[1].id, members[5].id],
+          dryRun: true,
+          reason: 'テスト確認用プレビュー',
+        });
+        expect(dryRes.isError).toBe(false);
+        const dryData = dryRes.structuredContent as {
+          dryRun: boolean;
+          applied: boolean;
+          before: { schedule: { isSplitClass: boolean }; groups: unknown[] };
+          after: { schedule: { isSplitClass: boolean }; groups: Array<{ members: unknown[] }> };
+        };
+        expect(dryData.dryRun).toBe(true);
+        expect(dryData.applied).toBe(false);
+        expect(dryData.before.schedule.isSplitClass).toBe(true);
+        expect(dryData.before.groups).toHaveLength(2);
+        expect(dryData.after.schedule.isSplitClass).toBe(false);
+        expect(dryData.after.groups).toHaveLength(1);
+        expect(dryData.after.groups[0].members).toHaveLength(3);
+
+        // dryRun 後は履歴が増えていない
+        const histAfterDryRun = (
+          (await call('list_history')).structuredContent as { entries: unknown[] }
+        ).entries.length;
+        expect(histAfterDryRun).toBe(histBeforeDryRun);
+
+        // 本番適用（reason 付き）
+        const applyRes = await call('update_day_plan', {
+          date: target.date,
+          mode: 'combined',
+          leaderCount: 3,
+          memberIds: [members[0].id, members[1].id, members[5].id],
+          dryRun: false,
+          reason: '本人依頼：今週は合同に変更',
+        });
+        expect(applyRes.isError).toBe(false);
+        expect((applyRes.structuredContent as { applied: boolean }).applied).toBe(true);
+
+        // 履歴に 1 件だけ追加され、reason が記録されている
+        const histEntries = (
+          (await call('list_history')).structuredContent as {
+            entries: Array<{ id: number; action: string; source: string }>;
+          }
+        ).entries;
+        expect(histEntries).toHaveLength(histBeforeDryRun + 1);
+        expect(histEntries[0].source).toBe('mcp');
+        expect(histEntries[0].action).toContain(`update_day_plan (${target.date})`);
+        expect(histEntries[0].action).toContain('本人依頼：今週は合同に変更');
+
+        // その1回のスナップショットを復元すると、分級(2グループ)へ丸ごと戻る
+        await call('restore_history', { id: histEntries[0].id });
+        const afterRestoreSchedules = (
+          (await call('list_schedules', { year: 2027, month: 4 })).structuredContent as {
+            schedules: Array<{ date: string; isSplitClass: boolean }>;
+          }
+        ).schedules;
+        expect(afterRestoreSchedules.find((s) => s.date === target.date)?.isSplitClass).toBe(true);
+
+        const afterRestoreAssignments = (
+          (await call('list_assignments', { year: 2027, month: 4 })).structuredContent as Array<{
+            date: string;
+          }>
+        ).filter((a) => a.date === target.date);
+        expect(afterRestoreAssignments).toHaveLength(2);
+      } finally {
+        db.close();
+      }
+    });
+
+    it('supports swap_assignments (dryRun + atomic apply) and manage_member_unavailability with conflict detection', async () => {
+      const members = await seedStandardMembers(t.request);
+      await callTool('generate_monthly_schedule', { year: 2027, month: 7 });
+      const gen = await callTool('generate_monthly_assignments', { year: 2027, month: 7 });
+      const assigns = (
+        gen.structuredContent as {
+          assignments: Array<{ id: string; date: string; members: Array<{ id: string }> }>;
+        }
+      ).assignments;
+
+      // 異なる2日間で重複しない2名を探してスワップ
+      const a0 = assigns[0];
+      const a1 = assigns[1];
+      const mA = a0.members.find((m) => !a1.members.some((x) => x.id === m.id))!;
+      const mB = a1.members.find((m) => !a0.members.some((x) => x.id === m.id))!;
+
+      const drySwap = await callTool('swap_assignments', {
+        assignmentIdA: a0.id,
+        memberIdA: mA.id,
+        assignmentIdB: a1.id,
+        memberIdB: mB.id,
+        dryRun: true,
+      });
+      expect(drySwap.isError).toBe(false);
+      expect((drySwap.structuredContent as { applied: boolean }).applied).toBe(false);
+
+      const appliedSwap = await callTool('swap_assignments', {
+        assignmentIdA: a0.id,
+        memberIdA: mA.id,
+        assignmentIdB: a1.id,
+        memberIdB: mB.id,
+        reason: '保護者同士の交代依頼',
+      });
+      expect(appliedSwap.isError).toBe(false);
+      const swapData = appliedSwap.structuredContent as {
+        applied: boolean;
+        after: Array<{ members: Array<{ id: string }> }>;
+      };
+      expect(swapData.applied).toBe(true);
+      expect(swapData.after[0].members.some((m) => m.id === mB.id)).toBe(true);
+      expect(swapData.after[1].members.some((m) => m.id === mA.id)).toBe(true);
+
+      // manage_member_unavailability: 既に 2027-07 に割り当てがあるメンバーを 2027-07 不可にしようとすると競合を報告
+      const unavailDry = await callTool('manage_member_unavailability', {
+        action: 'add',
+        memberId: mB.id,
+        month: '2027-07',
+        periodReason: '夏休み帰省',
+        dryRun: true,
+      });
+      expect(unavailDry.isError).toBe(false);
+      const unavailDryData = unavailDry.structuredContent as {
+        applied: boolean;
+        conflictingAssignments: Array<{ date: string }>;
+        after: Array<{ startDate: string; endDate: string }>;
+      };
+      expect(unavailDryData.applied).toBe(false);
+      expect(unavailDryData.after).toHaveLength(1);
+      expect(unavailDryData.after[0].startDate).toBe('2027-07-01');
+      expect(unavailDryData.after[0].endDate).toBe('2027-07-31');
+      expect(unavailDryData.conflictingAssignments.length).toBeGreaterThanOrEqual(1);
+
+      // 本番追加 → list → remove
+      const unavailAdd = await callTool('manage_member_unavailability', {
+        action: 'add',
+        memberId: members[0].id,
+        month: '2027-08',
+        periodReason: '帰省',
+        reason: '本人連絡による8月休み登録',
+      });
+      expect(unavailAdd.isError).toBe(false);
+      const createdPeriodId = (unavailAdd.structuredContent as { affectedPeriod: { id: string } })
+        .affectedPeriod.id;
+
+      const unavailList = await callTool('manage_member_unavailability', {
+        action: 'list',
+        memberId: members[0].id,
+      });
+      expect(
+        (unavailList.structuredContent as { after: Array<{ id: string }> }).after.map((p) => p.id),
+      ).toContain(createdPeriodId);
+
+      const unavailRemove = await callTool('manage_member_unavailability', {
+        action: 'remove',
+        memberId: members[0].id,
+        unavailabilityId: createdPeriodId,
+        reason: '予定変更のため解除',
+      });
+      expect((unavailRemove.structuredContent as { after: unknown[] }).after).toHaveLength(0);
+    });
+  });
 });

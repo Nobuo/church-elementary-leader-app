@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { MemberId } from '@shared/types';
 import { isValidYear, isValidMonth, isValidDateString } from '@shared/validators';
-import { Member } from '@domain/entities/member';
+import { Member, MemberUnavailabilityInput } from '@domain/entities/member';
+import { LeaderCount, SplitType } from '@domain/entities/schedule';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { ScheduleRepository } from '@domain/repositories/schedule-repository';
 import { AssignmentRepository } from '@domain/repositories/assignment-repository';
@@ -9,12 +10,15 @@ import { listMembers } from '@application/use-cases/list-members';
 import { registerMember } from '@application/use-cases/register-member';
 import { updateMember } from '@application/use-cases/update-member';
 import { deactivateMember, reactivateMember } from '@application/use-cases/deactivate-member';
+import { manageMemberUnavailability } from '@application/use-cases/manage-member-unavailability';
 import {
   generateMonthlySchedule,
   toggleExclusion,
   toggleEvent,
   toggleEbt,
   toggleSplitClass,
+  setScheduleFlag,
+  ScheduleFlag,
   updateSplitType,
   updateLeaderCount,
   setEventName,
@@ -29,16 +33,19 @@ import {
   deleteAssignments,
   getAssignmentsForMonth,
 } from '@application/use-cases/generate-assignments';
+import { updateDayPlan, DayPlanGroupInput } from '@application/use-cases/update-day-plan';
+import { swapAssignments } from '@application/use-cases/swap-assignments';
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
 import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
 import { formatLineMessage } from '@domain/services/line-message-formatter';
 import { verifyBearerToken } from '@infrastructure/config/mcp-token';
 import { HistoryService } from '@infrastructure/persistence/history-service';
+import type { AppDatabase } from '@infrastructure/persistence/app-database';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
 const SERVER_INFO = {
   name: 'church-elementary-leader-app',
-  version: '1.2.0',
+  version: '1.3.0',
 };
 
 interface JsonRpcRequest {
@@ -48,17 +55,80 @@ interface JsonRpcRequest {
   params?: unknown;
 }
 
+interface McpToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
 interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  annotations: McpToolAnnotations;
 }
+
+const READ_ONLY_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const WRITE_NON_DESTRUCTIVE: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+const WRITE_IDEMPOTENT: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const WRITE_DESTRUCTIVE: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+const WRITE_DESTRUCTIVE_IDEMPOTENT: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const REASON_PROPERTY = {
+  reason: {
+    type: 'string',
+    description: 'Optional audit log reason recorded in history snapshots (max 200 chars).',
+  },
+};
+
+const UNAVAILABILITY_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    startDate: { type: 'string', description: 'Start date in YYYY-MM-DD format' },
+    endDate: { type: 'string', description: 'End date in YYYY-MM-DD format' },
+    reason: { type: 'string' },
+  },
+  required: ['startDate', 'endDate'],
+};
 
 const MCP_TOOLS: McpToolDefinition[] = [
   // --- Read tools ---
   {
     name: 'list_members',
-    description: 'List leader members. By default returns active members only.',
+    description:
+      'List leader members including unavailablePeriods. By default returns active members only.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -69,6 +139,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_schedules',
     description: 'List Sunday schedules for a given year and month.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -81,6 +152,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_assignments',
     description: 'List assignments and constraint violations for a given year and month.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -93,6 +165,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_assignment_counts',
     description: 'Get fiscal-year assignment counts summary and per-member breakdown.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -104,6 +177,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_assignment_candidates',
     description: 'List candidate members for substituting or filling a slot on a specific date.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -119,6 +193,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'export_line_message',
     description: 'Generate formatted LINE summary message for a given year and month.',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -129,10 +204,135 @@ const MCP_TOOLS: McpToolDefinition[] = [
       required: ['year', 'month'],
     },
   },
-  // --- Write tools ---
+  // --- High-level atomic AI-safe write tools (dryRun + reason supported) ---
+  {
+    name: 'update_day_plan',
+    description:
+      'Atomically update a Sunday schedule mode (combined/split, splitType, leaderCount, flags) and/or replace its assigned members in one transaction and one history snapshot. Supports dryRun preview with before/after diff and constraint warnings.',
+    annotations: WRITE_IDEMPOTENT,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Target Sunday date in YYYY-MM-DD format' },
+        mode: {
+          type: 'string',
+          enum: ['combined', 'split'],
+          description:
+            'Explicitly set day mode to combined (isSplitClass=false) or split (isSplitClass=true)',
+        },
+        splitType: { type: 'string', enum: ['standard', 'senior_discussion'] },
+        leaderCount: { type: 'integer', enum: [3, 4] },
+        isEvent: { type: 'boolean' },
+        isEbt: { type: 'boolean' },
+        isExcluded: { type: 'boolean' },
+        memberIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Shorthand member IDs for combined day group 1 (cannot combine with groups)',
+        },
+        groups: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              groupNumber: { type: 'integer', enum: [1, 2] },
+              memberIds: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['groupNumber', 'memberIds'],
+          },
+          description: 'Explicit group assignments to set for the date',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'If true, preview before/after and constraint warnings without saving',
+        },
+        ...REASON_PROPERTY,
+      },
+      required: ['date'],
+    },
+  },
+  {
+    name: 'swap_assignments',
+    description:
+      'Atomically swap two assigned members across two assignment groups (same day or different days) in one transaction and one history snapshot. Supports dryRun preview.',
+    annotations: WRITE_NON_DESTRUCTIVE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        assignmentIdA: { type: 'string' },
+        memberIdA: { type: 'string' },
+        assignmentIdB: { type: 'string' },
+        memberIdB: { type: 'string' },
+        dryRun: {
+          type: 'boolean',
+          description: 'If true, preview before/after and constraint warnings without saving',
+        },
+        ...REASON_PROPERTY,
+      },
+      required: ['assignmentIdA', 'memberIdA', 'assignmentIdB', 'memberIdB'],
+    },
+  },
+  {
+    name: 'manage_member_unavailability',
+    description:
+      'List, add, or remove unavailable periods (single date, date range, or full month YYYY-MM) for a member. Reports conflicting existing assignments and supports dryRun preview.',
+    annotations: WRITE_NON_DESTRUCTIVE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'remove'] },
+        memberId: { type: 'string' },
+        month: {
+          type: 'string',
+          description: 'Full month to block in YYYY-MM format (for action=add)',
+        },
+        startDate: {
+          type: 'string',
+          description: 'Start date in YYYY-MM-DD format (for action=add)',
+        },
+        endDate: {
+          type: 'string',
+          description: 'End date in YYYY-MM-DD format (optional; defaults to startDate)',
+        },
+        periodReason: {
+          type: 'string',
+          description: 'Optional reason stored on the unavailability record (e.g., travel)',
+        },
+        unavailabilityId: {
+          type: 'string',
+          description: 'Unavailability record ID (required for action=remove)',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'If true, preview changes and conflicts without saving',
+        },
+        ...REASON_PROPERTY,
+      },
+      required: ['action', 'memberId'],
+    },
+  },
+  {
+    name: 'set_schedule_flag',
+    description:
+      'Idempotently set a boolean schedule flag (exclusion, event, ebt, splitClass) to an explicit true/false value. Prefer this over toggle_schedule_flag for safe AI updates.',
+    annotations: WRITE_IDEMPOTENT,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        flag: { type: 'string', enum: ['exclusion', 'event', 'ebt', 'splitClass'] },
+        value: { type: 'boolean' },
+        dryRun: { type: 'boolean' },
+        ...REASON_PROPERTY,
+      },
+      required: ['id', 'flag', 'value'],
+    },
+  },
+  // --- Standard write tools ---
   {
     name: 'register_member',
     description: 'Register a new leader member.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
@@ -144,8 +344,10 @@ const MCP_TOOLS: McpToolDefinition[] = [
         sameGenderOnly: { type: 'boolean' },
         spouseId: { type: ['string', 'null'] },
         availableDates: { type: ['array', 'null'], items: { type: 'string' } },
+        unavailablePeriods: { type: 'array', items: UNAVAILABILITY_ITEM_SCHEMA },
         notes: { type: 'string' },
         excludeFromAutoAssign: { type: 'boolean' },
+        ...REASON_PROPERTY,
       },
       required: ['name', 'gender', 'language', 'gradeGroup', 'memberType'],
     },
@@ -153,6 +355,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_member',
     description: 'Update an existing leader member.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
@@ -165,8 +368,10 @@ const MCP_TOOLS: McpToolDefinition[] = [
         sameGenderOnly: { type: 'boolean' },
         spouseId: { type: ['string', 'null'] },
         availableDates: { type: ['array', 'null'], items: { type: 'string' } },
+        unavailablePeriods: { type: 'array', items: UNAVAILABILITY_ITEM_SCHEMA },
         notes: { type: 'string' },
         excludeFromAutoAssign: { type: 'boolean' },
+        ...REASON_PROPERTY,
       },
       required: ['id'],
     },
@@ -174,41 +379,53 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'deactivate_member',
     description: 'Deactivate a leader member.',
+    annotations: WRITE_DESTRUCTIVE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' } },
+      properties: { id: { type: 'string' }, ...REASON_PROPERTY },
       required: ['id'],
     },
   },
   {
     name: 'reactivate_member',
     description: 'Reactivate a deactivated leader member.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' } },
+      properties: { id: { type: 'string' }, ...REASON_PROPERTY },
       required: ['id'],
     },
   },
   {
     name: 'generate_monthly_schedule',
     description: 'Generate Sunday schedules for a given year and month.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         year: { type: 'integer', minimum: 2000, maximum: 2100 },
         month: { type: 'integer', minimum: 1, maximum: 12 },
+        ...REASON_PROPERTY,
       },
       required: ['year', 'month'],
     },
   },
   {
     name: 'toggle_schedule_flag',
-    description: 'Toggle a boolean flag (exclusion, event, ebt, splitClass) on a schedule.',
+    description:
+      'Toggle a boolean flag (exclusion, event, ebt, splitClass) on a schedule. Pass explicit value (true/false) or use set_schedule_flag for idempotent updates.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         flag: { type: 'string', enum: ['exclusion', 'event', 'ebt', 'splitClass'] },
+        value: {
+          type: 'boolean',
+          description: 'Optional explicit boolean target value (recommended for idempotency)',
+        },
+        dryRun: { type: 'boolean' },
+        ...REASON_PROPERTY,
       },
       required: ['id', 'flag'],
     },
@@ -216,12 +433,14 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'set_schedule_event_name',
     description: 'Set or clear Japanese/English event name on a schedule.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         eventNameJa: { type: ['string', 'null'] },
         eventNameEn: { type: ['string', 'null'] },
+        ...REASON_PROPERTY,
       },
       required: ['id'],
     },
@@ -229,11 +448,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_schedule_split_type',
     description: 'Update split class type (standard or senior_discussion) on a schedule.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         splitType: { type: 'string', enum: ['standard', 'senior_discussion'] },
+        ...REASON_PROPERTY,
       },
       required: ['id', 'splitType'],
     },
@@ -241,11 +462,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_schedule_leader_count',
     description: 'Update leader count (3 or 4) on a combined-day schedule.',
+    annotations: WRITE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         leaderCount: { type: 'integer', enum: [3, 4] },
+        ...REASON_PROPERTY,
       },
       required: ['id', 'leaderCount'],
     },
@@ -253,11 +476,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'generate_monthly_assignments',
     description: 'Auto-generate leader assignments for unassigned Sundays in a month.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         year: { type: 'integer', minimum: 2000, maximum: 2100 },
         month: { type: 'integer', minimum: 1, maximum: 12 },
+        ...REASON_PROPERTY,
       },
       required: ['year', 'month'],
     },
@@ -265,12 +490,14 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'adjust_assignment',
     description: 'Replace a member in an existing assignment.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         assignmentId: { type: 'string' },
         oldMemberId: { type: 'string' },
         newMemberId: { type: 'string' },
+        ...REASON_PROPERTY,
       },
       required: ['assignmentId', 'oldMemberId', 'newMemberId'],
     },
@@ -278,11 +505,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'unassign_member',
     description: 'Remove a member from an assignment, leaving a vacant slot.',
+    annotations: WRITE_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         assignmentId: { type: 'string' },
         memberId: { type: 'string' },
+        ...REASON_PROPERTY,
       },
       required: ['assignmentId', 'memberId'],
     },
@@ -290,11 +519,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'assign_to_vacant_slot',
     description: 'Assign a member to a vacant slot in an existing assignment.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         assignmentId: { type: 'string' },
         memberId: { type: 'string' },
+        ...REASON_PROPERTY,
       },
       required: ['assignmentId', 'memberId'],
     },
@@ -302,12 +533,14 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'create_assignment_group',
     description: 'Create a new assignment group with an initial member on a split-class day.',
+    annotations: WRITE_NON_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         scheduleId: { type: 'string' },
         groupNumber: { type: 'integer', enum: [1, 2] },
         memberId: { type: 'string' },
+        ...REASON_PROPERTY,
       },
       required: ['scheduleId', 'groupNumber', 'memberId'],
     },
@@ -315,10 +548,12 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'delete_assignments_by_date',
     description: 'Delete all assignments for a future date (YYYY-MM-DD).',
+    annotations: WRITE_DESTRUCTIVE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         date: { type: 'string' },
+        ...REASON_PROPERTY,
       },
       required: ['date'],
     },
@@ -326,11 +561,13 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'delete_monthly_assignments',
     description: 'Delete all assignments for a future month.',
+    annotations: WRITE_DESTRUCTIVE_IDEMPOTENT,
     inputSchema: {
       type: 'object',
       properties: {
         year: { type: 'integer', minimum: 2000, maximum: 2100 },
         month: { type: 'integer', minimum: 1, maximum: 12 },
+        ...REASON_PROPERTY,
       },
       required: ['year', 'month'],
     },
@@ -338,6 +575,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_history',
     description: 'List saved database history snapshots (newest first).',
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -349,10 +587,12 @@ const MCP_TOOLS: McpToolDefinition[] = [
     name: 'restore_history',
     description:
       'Restore database state to a previous history snapshot ID (auto-backs up current state first).',
+    annotations: WRITE_DESTRUCTIVE,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'integer', minimum: 1 },
+        ...REASON_PROPERTY,
       },
       required: ['id'],
     },
@@ -366,6 +606,7 @@ const MCP_MUTATING_TOOLS = new Set([
   'reactivate_member',
   'generate_monthly_schedule',
   'toggle_schedule_flag',
+  'set_schedule_flag',
   'set_schedule_event_name',
   'update_schedule_split_type',
   'update_schedule_leader_count',
@@ -376,20 +617,58 @@ const MCP_MUTATING_TOOLS = new Set([
   'create_assignment_group',
   'delete_assignments_by_date',
   'delete_monthly_assignments',
+  'update_day_plan',
+  'swap_assignments',
+  'manage_member_unavailability',
 ]);
+
+const MAX_AUDIT_REASON_LENGTH = 200;
+
+function formatAuditReason(rawArgs: Record<string, unknown>): string {
+  if (typeof rawArgs.reason !== 'string') return '';
+  const trimmed = rawArgs.reason.trim().replace(/\s+/g, ' ');
+  if (!trimmed) return '';
+  return trimmed.length > MAX_AUDIT_REASON_LENGTH
+    ? trimmed.slice(0, MAX_AUDIT_REASON_LENGTH)
+    : trimmed;
+}
 
 function describeMcpAction(name: string, rawArgs: unknown): string {
   const args = asRecord(rawArgs);
+  let base: string;
   if (args.year && args.month) {
-    return `${name} (${args.year}/${String(args.month).padStart(2, '0')})`;
+    base = `${name} (${args.year}/${String(args.month).padStart(2, '0')})`;
+  } else if (typeof args.date === 'string' && args.date) {
+    base = `${name} (${args.date})`;
+  } else if (name === 'toggle_schedule_flag' && typeof args.flag === 'string') {
+    base =
+      typeof args.value === 'boolean'
+        ? `set_schedule_flag (${args.flag}=${args.value})`
+        : `toggle_schedule_${args.flag}`;
+  } else if (name === 'set_schedule_flag' && typeof args.flag === 'string') {
+    base = `set_schedule_flag (${args.flag}=${String(args.value)})`;
+  } else if (name === 'manage_member_unavailability' && typeof args.action === 'string') {
+    const scope =
+      typeof args.month === 'string' && args.month
+        ? args.month
+        : typeof args.startDate === 'string' && args.startDate
+          ? args.startDate
+          : args.action;
+    base = `${name} (${args.action}: ${scope})`;
+  } else {
+    base = name;
   }
-  if (typeof args.date === 'string' && args.date) {
-    return `${name} (${args.date})`;
-  }
-  if (name === 'toggle_schedule_flag' && typeof args.flag === 'string') {
-    return `toggle_schedule_${args.flag}`;
-  }
-  return name;
+
+  const reason = formatAuditReason(args);
+  return reason ? `${base} — ${reason}` : base;
+}
+
+function shouldSnapshotCall(toolName: string, rawArgs: unknown): boolean {
+  if (!MCP_MUTATING_TOOLS.has(toolName)) return false;
+  const args = asRecord(rawArgs);
+  if (args.dryRun === true) return false;
+  if (toolName === 'manage_member_unavailability' && args.action === 'list') return false;
+  return true;
 }
 
 function toolSuccess(data: unknown) {
@@ -414,6 +693,25 @@ function asRecord(value: unknown): Record<string, unknown> {
   return {};
 }
 
+function parseUnavailablePeriodsArg(raw: unknown): MemberUnavailabilityInput[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const parsed: MemberUnavailabilityInput[] = [];
+  for (const item of raw) {
+    const rec = asRecord(item);
+    parsed.push({
+      id: typeof rec.id === 'string' ? rec.id : undefined,
+      startDate: typeof rec.startDate === 'string' ? rec.startDate : '',
+      endDate: typeof rec.endDate === 'string' ? rec.endDate : '',
+      reason: typeof rec.reason === 'string' ? rec.reason : '',
+    });
+  }
+  return parsed;
+}
+
+function isScheduleFlag(value: string): value is ScheduleFlag {
+  return value === 'exclusion' || value === 'event' || value === 'ebt' || value === 'splitClass';
+}
+
 function requireYearMonth(args: Record<string, unknown>): { year: number; month: number } | string {
   const year = Number(args.year);
   const month = Number(args.month);
@@ -432,8 +730,10 @@ function executeTool(
   scheduleRepo: ScheduleRepository,
   assignmentRepo: AssignmentRepository,
   historyService?: HistoryService,
+  db?: AppDatabase,
 ) {
   const args = asRecord(rawArgs);
+  const runInTransaction = db ? <T>(fn: () => T) => db.transaction(fn)() : <T>(fn: () => T) => fn();
 
   switch (name) {
     case 'list_members': {
@@ -499,6 +799,151 @@ function executeTool(
       return toolSuccess({ text });
     }
 
+    case 'update_day_plan': {
+      const date = typeof args.date === 'string' ? args.date : '';
+      if (!date) return toolError('date is required');
+
+      const mode =
+        args.mode === 'combined' || args.mode === 'split'
+          ? (args.mode as 'combined' | 'split')
+          : args.mode === undefined
+            ? undefined
+            : null;
+      if (mode === null) return toolError('mode must be "combined" or "split"');
+
+      const splitType =
+        args.splitType === 'standard' || args.splitType === 'senior_discussion'
+          ? (args.splitType as SplitType)
+          : args.splitType === undefined
+            ? undefined
+            : null;
+      if (splitType === null) {
+        return toolError('splitType must be "standard" or "senior_discussion"');
+      }
+
+      const leaderCount =
+        args.leaderCount === 3 || args.leaderCount === 4
+          ? (args.leaderCount as LeaderCount)
+          : args.leaderCount === undefined
+            ? undefined
+            : null;
+      if (leaderCount === null) return toolError('leaderCount must be 3 or 4');
+
+      const memberIds =
+        args.memberIds !== undefined
+          ? Array.isArray(args.memberIds)
+            ? args.memberIds.filter((v): v is string => typeof v === 'string')
+            : null
+          : undefined;
+      if (memberIds === null) return toolError('memberIds must be an array of strings');
+
+      let groups: DayPlanGroupInput[] | undefined;
+      if (args.groups !== undefined) {
+        if (!Array.isArray(args.groups)) return toolError('groups must be an array');
+        groups = [];
+        for (const item of args.groups) {
+          const rec = asRecord(item);
+          const groupNumber = Number(rec.groupNumber);
+          if (groupNumber !== 1 && groupNumber !== 2) {
+            return toolError('groupNumber must be 1 or 2');
+          }
+          if (!Array.isArray(rec.memberIds)) {
+            return toolError('Each group must include memberIds array');
+          }
+          groups.push({
+            groupNumber,
+            memberIds: rec.memberIds.filter((v): v is string => typeof v === 'string'),
+          });
+        }
+      }
+
+      const result = updateDayPlan(
+        {
+          date,
+          mode,
+          splitType,
+          leaderCount,
+          isEvent: typeof args.isEvent === 'boolean' ? args.isEvent : undefined,
+          isEbt: typeof args.isEbt === 'boolean' ? args.isEbt : undefined,
+          isExcluded: typeof args.isExcluded === 'boolean' ? args.isExcluded : undefined,
+          memberIds,
+          groups,
+          dryRun: args.dryRun === true,
+        },
+        memberRepo,
+        scheduleRepo,
+        assignmentRepo,
+        runInTransaction,
+      );
+      return result.ok ? toolSuccess(result.value) : toolError(result.error);
+    }
+
+    case 'swap_assignments': {
+      const assignmentIdA = typeof args.assignmentIdA === 'string' ? args.assignmentIdA : '';
+      const memberIdA = typeof args.memberIdA === 'string' ? args.memberIdA : '';
+      const assignmentIdB = typeof args.assignmentIdB === 'string' ? args.assignmentIdB : '';
+      const memberIdB = typeof args.memberIdB === 'string' ? args.memberIdB : '';
+      if (!assignmentIdA || !memberIdA || !assignmentIdB || !memberIdB) {
+        return toolError('assignmentIdA, memberIdA, assignmentIdB, and memberIdB are required');
+      }
+      const result = swapAssignments(
+        {
+          assignmentIdA,
+          memberIdA,
+          assignmentIdB,
+          memberIdB,
+          dryRun: args.dryRun === true,
+        },
+        assignmentRepo,
+        memberRepo,
+        scheduleRepo,
+        runInTransaction,
+      );
+      return result.ok ? toolSuccess(result.value) : toolError(result.error);
+    }
+
+    case 'manage_member_unavailability': {
+      const action =
+        args.action === 'list' || args.action === 'add' || args.action === 'remove'
+          ? args.action
+          : null;
+      const memberId = typeof args.memberId === 'string' ? args.memberId : '';
+      if (!action) return toolError('action must be one of: list, add, remove');
+      if (!memberId) return toolError('memberId is required');
+
+      const result = manageMemberUnavailability(
+        {
+          action,
+          memberId,
+          month: typeof args.month === 'string' ? args.month : undefined,
+          startDate: typeof args.startDate === 'string' ? args.startDate : undefined,
+          endDate: typeof args.endDate === 'string' ? args.endDate : undefined,
+          periodReason: typeof args.periodReason === 'string' ? args.periodReason : undefined,
+          unavailabilityId:
+            typeof args.unavailabilityId === 'string' ? args.unavailabilityId : undefined,
+          dryRun: args.dryRun === true,
+        },
+        memberRepo,
+        scheduleRepo,
+        assignmentRepo,
+      );
+      return result.ok ? toolSuccess(result.value) : toolError(result.error);
+    }
+
+    case 'set_schedule_flag': {
+      const id = typeof args.id === 'string' ? args.id : '';
+      const flag = typeof args.flag === 'string' ? args.flag : '';
+      if (!id) return toolError('id is required');
+      if (!isScheduleFlag(flag)) {
+        return toolError('flag must be one of: exclusion, event, ebt, splitClass');
+      }
+      if (typeof args.value !== 'boolean') {
+        return toolError('value must be a boolean');
+      }
+      const result = setScheduleFlag(id, flag, args.value, scheduleRepo, args.dryRun === true);
+      return result.ok ? toolSuccess(result.value) : toolError(result.error);
+    }
+
     case 'register_member': {
       const result = registerMember(
         {
@@ -512,6 +957,7 @@ function executeTool(
           availableDates: Array.isArray(args.availableDates)
             ? args.availableDates.filter((d): d is string => typeof d === 'string')
             : null,
+          unavailablePeriods: parseUnavailablePeriodsArg(args.unavailablePeriods),
           notes: typeof args.notes === 'string' ? args.notes : undefined,
           excludeFromAutoAssign: Boolean(args.excludeFromAutoAssign),
         },
@@ -541,6 +987,7 @@ function executeTool(
               : Array.isArray(args.availableDates)
                 ? args.availableDates.filter((d): d is string => typeof d === 'string')
                 : undefined,
+          unavailablePeriods: parseUnavailablePeriodsArg(args.unavailablePeriods),
           notes: typeof args.notes === 'string' ? args.notes : undefined,
           excludeFromAutoAssign:
             typeof args.excludeFromAutoAssign === 'boolean'
@@ -577,6 +1024,16 @@ function executeTool(
       const id = typeof args.id === 'string' ? args.id : '';
       const flag = typeof args.flag === 'string' ? args.flag : '';
       if (!id) return toolError('id is required');
+      if (!isScheduleFlag(flag)) {
+        return toolError('flag must be one of: exclusion, event, ebt, splitClass');
+      }
+      if (typeof args.value === 'boolean') {
+        const result = setScheduleFlag(id, flag, args.value, scheduleRepo, args.dryRun === true);
+        return result.ok ? toolSuccess(result.value.after) : toolError(result.error);
+      }
+      if (args.dryRun === true) {
+        return toolError('dryRun requires explicit boolean value');
+      }
       let result;
       switch (flag) {
         case 'exclusion':
@@ -591,8 +1048,6 @@ function executeTool(
         case 'splitClass':
           result = toggleSplitClass(id, scheduleRepo);
           break;
-        default:
-          return toolError('flag must be one of: exclusion, event, ebt, splitClass');
       }
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
@@ -763,6 +1218,7 @@ export function createMcpController(
   assignmentRepo: AssignmentRepository,
   authToken: string,
   historyService?: HistoryService,
+  db?: AppDatabase,
 ): Router {
   const router = Router();
 
@@ -861,7 +1317,7 @@ export function createMcpController(
           return;
         }
         const beforeSnapshot =
-          historyService && MCP_MUTATING_TOOLS.has(toolName)
+          historyService && shouldSnapshotCall(toolName, params.arguments)
             ? historyService.buildSnapshotPayload()
             : undefined;
         const toolResult = executeTool(
@@ -871,6 +1327,7 @@ export function createMcpController(
           scheduleRepo,
           assignmentRepo,
           historyService,
+          db,
         );
         if (!toolResult) {
           res.json({
