@@ -942,6 +942,99 @@ describe('generateAssignments', () => {
       expect(helperSelectedCount).toBeGreaterThan(runs * 0.7);
     });
 
+    it('enforces max 1 assignment per month for HELPER on split-class days and allows UPPER BOTH crossover', () => {
+      const members = [
+        makeMember('U-BOTH-1', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-BOTH-2', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-BOTH-3', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-JP-1', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('U-JP-2', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('U-JP-3', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('L-BOTH-Helper', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.BOTH,
+          memberType: MemberType.HELPER,
+        }),
+        makeMember('L-JP-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
+        makeMember('L-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
+        makeMember('L-JP-2', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
+      ];
+
+      const schedules = [
+        makeSplitSchedule('2027-01-10'),
+        makeSplitSchedule('2027-01-17'),
+        makeSplitSchedule('2027-01-24'),
+      ];
+      const helperId = members.find((m) => m.name === 'L-BOTH-Helper')!.id;
+
+      for (let run = 0; run < 20; run++) {
+        const counts = new Map<MemberId, number>();
+        members.forEach((m) => counts.set(m.id, 0));
+        const { assignments, violations } = generateAssignments(schedules, members, [], counts);
+
+        expect(assignments).toHaveLength(6); // 3 split days × 2 groups
+        const helperCount = assignments.filter((a) => a.memberIds.includes(helperId)).length;
+        expect(helperCount).toBeLessThanOrEqual(1);
+
+        const classLangViolations = violations.filter(
+          (v) => v.type === ViolationType.CLASS_LANGUAGE_COVERAGE,
+        );
+        expect(classLangViolations).toHaveLength(0);
+      }
+    });
+
+    it('enforces max 1 assignment per month for HELPER on combined days and respects existing same-month assignments', () => {
+      const members = [
+        makeMember('Helper-1', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.BOTH,
+          memberType: MemberType.HELPER,
+        }),
+        makeMember('P-JP-1', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('P-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
+        makeMember('P-JP-2', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
+        makeMember('P-EN-2', { gradeGroup: GradeGroup.UPPER, language: Language.ENGLISH }),
+        makeMember('P-BOTH-1', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+      ];
+
+      const sched1 = makeSchedule('2027-01-10');
+      const sched2 = makeSchedule('2027-01-17');
+      const sched3 = makeSchedule('2027-01-24');
+      const febSched = makeSchedule('2027-02-07');
+      const helperId = members[0].id;
+
+      // 1/10 に既に割り当て済みの状態で 1/17・1/24 を差分生成しても HELPER は選ばれない
+      const existingJan = [
+        Assignment.create(sched1.id, 1, [helperId, members[1].id, members[2].id]),
+      ];
+      const counts = new Map<MemberId, number>();
+      members.forEach((m) => counts.set(m.id, 0));
+      counts.set(helperId, 1);
+
+      const { assignments: janRest } = generateAssignments(
+        [sched2, sched3],
+        members,
+        existingJan,
+        counts,
+        [sched1, sched2, sched3],
+      );
+      expect(janRest).toHaveLength(2);
+      for (const a of janRest) {
+        expect(a.memberIds).not.toContain(helperId);
+      }
+
+      // 翌月（2月）では HELPER は除外されず再び割り当て候補になる（3名ちょうどで編成成功する）
+      const { assignments: febAssigns } = generateAssignments(
+        [febSched],
+        members.slice(0, 3),
+        existingJan,
+        counts,
+        [sched1, febSched],
+      );
+      expect(febAssigns).toHaveLength(1);
+      expect(febAssigns[0].memberIds).toContain(helperId);
+    });
+
     it('hard constraints are always respected despite helper deferral (T3)', () => {
       const members = [
         makeMember('U-BOTH-Parent', {

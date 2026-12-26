@@ -244,14 +244,6 @@ function scorePair(
     }
   }
 
-  // ソフト制約: HELPER 後回し。スコアが近い場合は PARENT メンバーを優先する
-  // 当月すでに割り当て済みの場合だけ適用する（HELPER を完全には除外しない）
-  for (const m of [member1, member2]) {
-    if (m.memberType === MemberType.HELPER && balance.sameMonthAssigned.has(m.id)) {
-      score += 5;
-    }
-  }
-
   // 最小間隔（2週間）のチェック
   const allExisting = [...context.existingAssignments, ...monthAssignments];
   for (const m of [member1, member2]) {
@@ -351,13 +343,6 @@ function scoreCombinedGroup(
       ) {
         score += 30;
       }
-    }
-  }
-
-  // ソフト制約: HELPER 後回し
-  for (const m of members) {
-    if (m.memberType === MemberType.HELPER && balance.sameMonthAssigned.has(m.id)) {
-      score += 5;
     }
   }
 
@@ -499,12 +484,29 @@ export function generateAssignments(
     const dateStr = schedule.date;
     const dayAssignments: Assignment[] = [];
 
+    // 当月すでに割り当て済みのメンバー集合（既存割り当て＋今回の生成分）
+    const targetMonthIndex = toMonthIndex(dateStr);
+    const assignedInSameMonth = new Set<MemberId>();
+    if (targetMonthIndex !== null) {
+      for (const a of [...existingAssignmentsAll, ...monthAssignments]) {
+        const assignedDate = scheduleIdToDate.get(a.scheduleId);
+        if (!assignedDate) continue;
+        if (toMonthIndex(assignedDate) === targetMonthIndex) {
+          for (const mid of a.memberIds) {
+            assignedInSameMonth.add(mid);
+          }
+        }
+      }
+    }
+
     // この日付に参加可能なメンバーを取得する
     // イベント日では HELPER メンバーを除外する
+    // ヘルパーは月1回までのため、当月すでに割り当て済みの HELPER は除外する
     // EBT日では英語のみメンバーを除外する（EBT日にしか参加できない場合を除く）
     const available = activeMembers
       .filter((m) => m.isAvailableOn(dateStr))
       .filter((m) => !schedule.isEvent || m.memberType !== MemberType.HELPER)
+      .filter((m) => m.memberType !== MemberType.HELPER || !assignedInSameMonth.has(m.id))
       .filter((m) => {
         if (!schedule.isEbt) return true;
         if (m.language !== Language.ENGLISH) return true;
@@ -585,10 +587,10 @@ export function generateAssignments(
       let lowerMembers = lowerBase;
       const upperBothCount = upperBase.filter((m) => m.language === Language.BOTH).length;
       const lowerBothCount = lowerBase.filter((m) => m.language === Language.BOTH).length;
-      if (lowerBothCount < 1 && upperBothCount > 2) {
+      if (lowerBothCount < 1 && upperBothCount >= 2) {
         lowerMembers = [...lowerBase, ...upperBase.filter((m) => m.language === Language.BOTH)];
       }
-      if (upperBothCount < 1 && lowerBothCount > 2) {
+      if (upperBothCount < 1 && lowerBothCount >= 2) {
         upperMembers = [...upperBase, ...lowerBase.filter((m) => m.language === Language.BOTH)];
       }
 
