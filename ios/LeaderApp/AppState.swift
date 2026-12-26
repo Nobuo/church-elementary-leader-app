@@ -31,6 +31,7 @@ final class AppState {
     var assignmentCounts: AssignmentCountsResponseDTO?
     var historyEntries: [HistoryEntryDTO] = []
     var lineMessage: String = ""
+    var lineMessageResult: LineMessageResponseDTO?
 
     var isLoading = false
     var isOfflineFallback = false
@@ -245,14 +246,39 @@ final class AppState {
         }
     }
 
-    func loadLineMessage() async {
+    func fetchLineMessage(
+        year: Int,
+        month: Int,
+        lang: LineExportLang = .both,
+        range: LineExportRange = .oneMonth
+    ) async throws -> LineMessageResponseDTO {
+        let client = try makeClient()
+        let result = try await client.exportLineMessageResult(
+            year: year,
+            month: month,
+            lang: lang,
+            range: range
+        )
+        lineMessage = result.text
+        lineMessageResult = result
+        return result
+    }
+
+    func loadLineMessage(
+        lang: LineExportLang = .both,
+        range: LineExportRange = .oneMonth
+    ) async {
         isLoading = true
         lastError = nil
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            lineMessage = try await client.exportLineMessage(year: selectedYear, month: selectedMonth, lang: language)
+            _ = try await fetchLineMessage(
+                year: selectedYear,
+                month: selectedMonth,
+                lang: lang,
+                range: range
+            )
         } catch {
             lastError = error.localizedDescription
         }
