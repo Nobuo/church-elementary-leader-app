@@ -7,6 +7,9 @@ import type {
   GenerateFiscalYearScheduleDto,
   HistoryEntryDto,
   LeaderCount,
+  LineExportLang,
+  LineExportRange,
+  LineExportResultDto,
   MemberCsvImportResult,
   MemberDto,
   MemberFormInput,
@@ -214,9 +217,14 @@ export const api = {
       method: 'DELETE',
     });
   },
-  exportLineText(year: number, month: number, lang: string) {
-    return requestJson<{ text: string }>(
-      `/api/assignments/export/line?year=${year}&month=${month}&lang=${lang}`,
+  exportLineText(
+    year: number,
+    month: number,
+    lang: LineExportLang = 'both',
+    range: LineExportRange = '1m',
+  ) {
+    return requestJson<LineExportResultDto>(
+      `/api/assignments/export/line?year=${year}&month=${month}&lang=${lang}&range=${range}`,
     );
   },
 

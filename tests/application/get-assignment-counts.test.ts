@@ -151,6 +151,7 @@ describe('getAssignmentCounts', () => {
         findByDate: () => null,
         findByMonth: () => [],
         findByFiscalYear: () => schedules,
+        findFromDate: (startDate: string) => schedules.filter((s) => s.date >= startDate),
       };
     }
 

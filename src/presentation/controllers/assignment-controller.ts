@@ -17,7 +17,11 @@ import {
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
 import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
 import { formatCsv } from '@domain/services/csv-formatter';
-import { formatLineMessage } from '@domain/services/line-message-formatter';
+import { LineExportRange, LineMessageLang } from '@domain/services/line-message-formatter';
+import {
+  exportLineMessage,
+  isValidLineExportRange,
+} from '@application/use-cases/export-line-message';
 
 export function createAssignmentController(
   memberRepo: MemberRepository,
@@ -272,7 +276,14 @@ export function createAssignmentController(
   router.get('/export/line', (req: Request, res: Response) => {
     const year = parseInt(req.query.year as string);
     const month = parseInt(req.query.month as string);
-    const lang = (req.query.lang as string) === 'en' ? 'en' : 'ja';
+    const rawLang = req.query.lang as string;
+    const lang: LineMessageLang = rawLang === 'both' ? 'both' : rawLang === 'en' ? 'en' : 'ja';
+    const rawRange = req.query.range as string | undefined;
+    if (rawRange !== undefined && !isValidLineExportRange(rawRange)) {
+      res.status(400).json({ error: 'range must be one of 1m, 3m, 6m, all_future' });
+      return;
+    }
+    const range: LineExportRange = rawRange ?? '1m';
     if (isNaN(year) || isNaN(month)) {
       res.status(400).json({ error: 'year and month are required' });
       return;
@@ -286,15 +297,13 @@ export function createAssignmentController(
       return;
     }
 
-    const schedules = scheduleRepo.findByMonth(year, month);
-    const scheduleIds = schedules.map((s) => s.id);
-    const assignments = assignmentRepo.findByScheduleIds(scheduleIds);
-    const members = memberRepo.findAll(false);
-    const memberMap = new Map<MemberId, Member>();
-    for (const m of members) memberMap.set(m.id, m);
-
-    const text = formatLineMessage(assignments, schedules, memberMap, year, month, lang);
-    res.json({ text });
+    const result = exportLineMessage(
+      { year, month, lang, range },
+      memberRepo,
+      scheduleRepo,
+      assignmentRepo,
+    );
+    res.json(result);
   });
 
   return router;

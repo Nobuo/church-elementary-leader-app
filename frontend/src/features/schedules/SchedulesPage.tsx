@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarPlus, SlidersHorizontal, AlertCircle } from 'lucide-react';
+import { CalendarPlus, MessageSquareText, SlidersHorizontal, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { LineExportDialog } from '@/features/assignments/LineExportDialog';
 import { ScheduleDetailDialog } from '@/features/schedules/ScheduleDetailDialog';
 import { FISCAL_MONTHS, formatSundayLabel, getCalendarYear } from '@/lib/date';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
   const [yearError, setYearError] = useState<string | null>(null);
   const [generatingYear, setGeneratingYear] = useState(false);
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [lineDialogOpen, setLineDialogOpen] = useState(false);
 
   const calYear = getCalendarYear(fiscalYear, month);
 
@@ -188,6 +190,15 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
             onClick={handleGenerateFiscalYear}
           >
             <span>{t('generateFiscalYearSchedule')}</span>
+          </Button>
+          <Button
+            id="btn-export-line"
+            variant="outline"
+            size="sm"
+            onClick={() => setLineDialogOpen(true)}
+          >
+            <MessageSquareText className="h-3.5 w-3.5" />
+            <span>{t('exportLine')}</span>
           </Button>
         </div>
       </div>
@@ -381,6 +392,12 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
         onChangeLeaderCount={(id, count: LeaderCount) =>
           runMutation(() => api.setLeaderCount(id, count))
         }
+      />
+      <LineExportDialog
+        open={lineDialogOpen}
+        year={calYear}
+        month={month}
+        onOpenChange={setLineDialogOpen}
       />
     </section>
   );

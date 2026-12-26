@@ -7,4 +7,5 @@ export interface ScheduleRepository {
   findByDate(date: string): Schedule | null;
   findByMonth(year: number, month: number): Schedule[];
   findByFiscalYear(fiscalYear: number): Schedule[];
+  findFromDate(startDate: string): Schedule[];
 }

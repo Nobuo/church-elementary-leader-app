@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
-import { MemberId } from '@shared/types';
 import { isValidYear, isValidMonth, isValidDateString } from '@shared/validators';
-import { Member, MemberUnavailabilityInput } from '@domain/entities/member';
+import { MemberUnavailabilityInput } from '@domain/entities/member';
 import { LeaderCount, SplitType } from '@domain/entities/schedule';
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { ScheduleRepository } from '@domain/repositories/schedule-repository';
@@ -37,7 +36,11 @@ import { updateDayPlan, DayPlanGroupInput } from '@application/use-cases/update-
 import { swapAssignments } from '@application/use-cases/swap-assignments';
 import { getAssignmentCounts } from '@application/use-cases/get-assignment-counts';
 import { getAssignmentCandidates } from '@application/use-cases/get-assignment-candidates';
-import { formatLineMessage } from '@domain/services/line-message-formatter';
+import { LineExportRange, LineMessageLang } from '@domain/services/line-message-formatter';
+import {
+  exportLineMessage,
+  isValidLineExportRange,
+} from '@application/use-cases/export-line-message';
 import { verifyBearerToken } from '@infrastructure/config/mcp-token';
 import { HistoryService } from '@infrastructure/persistence/history-service';
 import type { AppDatabase } from '@infrastructure/persistence/app-database';
@@ -192,14 +195,20 @@ const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'export_line_message',
-    description: 'Generate formatted LINE summary message for a given year and month.',
+    description:
+      'Generate formatted LINE note summary message starting from a given year and month, supporting 1m, 3m, 6m, or all_future ranges (ja, en, or both combined).',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         year: { type: 'integer', minimum: 2000, maximum: 2100 },
         month: { type: 'integer', minimum: 1, maximum: 12 },
-        lang: { type: 'string', enum: ['ja', 'en'] },
+        lang: { type: 'string', enum: ['both', 'ja', 'en'] },
+        range: {
+          type: 'string',
+          enum: ['1m', '3m', '6m', 'all_future'],
+          description: 'Export period starting from year/month (default: 1m)',
+        },
       },
       required: ['year', 'month'],
     },
@@ -788,15 +797,22 @@ function executeTool(
     case 'export_line_message': {
       const ym = requireYearMonth(args);
       if (typeof ym === 'string') return toolError(ym);
-      const lang = args.lang === 'en' ? 'en' : 'ja';
-      const schedules = scheduleRepo.findByMonth(ym.year, ym.month);
-      const scheduleIds = schedules.map((s) => s.id);
-      const assignments = assignmentRepo.findByScheduleIds(scheduleIds);
-      const members = memberRepo.findAll(false);
-      const memberMap = new Map<MemberId, Member>();
-      for (const m of members) memberMap.set(m.id, m);
-      const text = formatLineMessage(assignments, schedules, memberMap, ym.year, ym.month, lang);
-      return toolSuccess({ text });
+      const lang: LineMessageLang =
+        args.lang === 'both' ? 'both' : args.lang === 'en' ? 'en' : 'ja';
+      if (
+        args.range !== undefined &&
+        (typeof args.range !== 'string' || !isValidLineExportRange(args.range))
+      ) {
+        return toolError('range must be one of 1m, 3m, 6m, all_future');
+      }
+      const range: LineExportRange = (args.range as LineExportRange | undefined) ?? '1m';
+      const result = exportLineMessage(
+        { year: ym.year, month: ym.month, lang, range },
+        memberRepo,
+        scheduleRepo,
+        assignmentRepo,
+      );
+      return toolSuccess(result);
     }
 
     case 'update_day_plan': {
