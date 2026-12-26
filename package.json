@@ -26,6 +26,11 @@
     "service:restart": "bash scripts/service.sh restart",
     "service:status": "bash scripts/service.sh status",
     "service:logs": "bash scripts/service.sh logs",
+    "ios:renew": "bash scripts/ios-renew.sh",
+    "ios:renew:install": "bash scripts/ios-renew-agent.sh install",
+    "ios:renew:uninstall": "bash scripts/ios-renew-agent.sh uninstall",
+    "ios:renew:status": "bash scripts/ios-renew-agent.sh status",
+    "ios:renew:logs": "bash scripts/ios-renew-agent.sh logs",
     "preinstall": "node scripts/check-toolchain.mjs"
   },
   "engines": {

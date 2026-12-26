@@ -54,7 +54,51 @@ open LeaderApp.xcodeproj
 4. iPhone で割り当てを同期すると、今月・翌月分のデータが自動的に Apple Watch へ送信されます（「設定」タブの「Apple Watch へ今すぐ同期」からも手動送信可能）
 5. Apple Watch 側で「リーダー担当」アプリを開くか、文字盤の編集／スマートスタックから「今週の担当者」ウィジェットを追加します
 
-## 3. コアパッケージのビルド・単体テスト
+## 3. 無料 Apple ID 署名の週次自動更新（macOS LaunchAgent）
+
+無料 Apple ID（Personal Team）の署名は **7 日ごとに期限切れ** になるため、macOS の `launchd` で週 1 回 `xcodebuild`（自動再署名）→ `devicectl`（iPhone へ Wi-Fi インストール）を無人実行できます。Apple Watch アプリ（`LeaderWatchApp` / `LeaderWatchWidgets`）は `LeaderApp.app` に同梱されているため、iPhone へのインストールを通じて自動的に更新されます。
+
+### 事前条件
+- 初回のみ Xcode から iPhone を実機インストール済みで、Xcode に Apple ID がサインイン済みであること
+- iPhone が Mac と同一 Wi-Fi に接続され、Xcode / `xcrun devicectl list devices` で `available (paired)` として認識されること
+
+### 手動で 1 回試す
+
+```bash
+# dry-run（デバイス検出・コマンド確認のみ）
+pnpm run ios:renew -- --dry-run
+
+# 実ビルド＆iPhone へインストール
+pnpm run ios:renew
+```
+
+### 週次 LaunchAgent の登録・運用
+
+```bash
+# 毎週土曜 10:00 に自動実行する LaunchAgent を登録
+pnpm run ios:renew:install
+
+# 曜日・時刻・対象デバイスを変更して登録する場合（Weekday: 0=日〜6=土）
+IOS_RENEW_WEEKDAY=6 IOS_RENEW_HOUR=9 IOS_RENEW_MINUTE=0 pnpm run ios:renew:install
+IOS_DEVICE_ID="<iPhoneのUDID>" pnpm run ios:renew:install
+
+# 状態確認（次回スケジュールと最終実行結果を表示）
+pnpm run ios:renew:status
+
+# ログ確認
+pnpm run ios:renew:logs
+
+# 解除（ログは保持）
+pnpm run ios:renew:uninstall
+```
+
+- LaunchAgent テンプレート: `scripts/launchd/local.mach-leader.ios-renew.plist.template`
+- 登録先 plist: `~/Library/LaunchAgents/local.mach-leader.ios-renew.plist`
+- ログ: `~/Library/Logs/leader-app/ios-renew.log`（ビルド詳細: `ios-renew-last-build.log`、最終結果: `ios-renew-last-status.txt`）
+- **失敗時の通知**: iPhone 未接続やビルド／インストール失敗時はログを記録したうえで macOS 通知（`terminal-notifier` 優先、未導入時は `osascript`）を送出します。
+- **署名プロファイルの自動更新**: 既存キャッシュプロファイルの残り期限が 5 日未満（`IOS_PROFILE_REFRESH_THRESHOLD_DAYS` で変更可能）の場合に一時退避してから `xcodebuild -allowProvisioningUpdates` を実行し、新しい 7 日間プロファイルを確実に取得します（ビルド失敗時は元のプロファイルを自動復元）。
+
+## 4. コアパッケージのビルド・単体テスト
 
 ```bash
 cd ios/LeaderMCPCore
