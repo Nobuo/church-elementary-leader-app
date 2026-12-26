@@ -11,6 +11,7 @@ export const ViolationType = {
   MIN_INTERVAL: 'MIN_INTERVAL',
   EXCESSIVE_COUNT: 'EXCESSIVE_COUNT',
   GRADE_GROUP_MISMATCH: 'GRADE_GROUP_MISMATCH',
+  UNAVAILABLE_DATE: 'UNAVAILABLE_DATE',
 } as const;
 
 export type ViolationType = (typeof ViolationType)[keyof typeof ViolationType];
