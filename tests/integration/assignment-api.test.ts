@@ -860,6 +860,55 @@ describe('Assignment API', () => {
 
       expect(res.body.error).toContain('HELPER');
     });
+
+    it('5.3 hides already-assigned HELPER in same-month candidates by default and flags helperMonthlyLimit', async () => {
+      await seedStandardMembers(t.request);
+      const helperRes = await t.request
+        .post('/api/members')
+        .send({
+          name: 'MonthlyHelper',
+          gender: 'MALE',
+          language: 'BOTH',
+          gradeGroup: 'LOWER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        })
+        .expect(201);
+      const helperId = helperRes.body.id as string;
+
+      const schedules = await seedSchedule(t.request, 2027, 5);
+      // 1週目にヘルパーを割り当てる
+      await t.request
+        .post('/api/assignments/group')
+        .send({ scheduleId: schedules[0].id, groupNumber: 1, memberId: helperId })
+        .expect(201);
+
+      // 同月の別日（2週目）の通常候補では非表示になる
+      const defaultCands = await t.request
+        .get(`/api/assignments/candidates?date=${schedules[1].date}`)
+        .expect(200);
+      expect((defaultCands.body as Array<{ id: string }>).some((c) => c.id === helperId)).toBe(
+        false,
+      );
+
+      // 入力サポート解除時は helperMonthlyLimit 警告付きで表示される
+      const allCands = await t.request
+        .get(`/api/assignments/candidates?date=${schedules[1].date}&includeNonRecommended=true`)
+        .expect(200);
+      const helperEntry = (
+        allCands.body as Array<{ id: string; warnings: string[]; hiddenByDefault: boolean }>
+      ).find((c) => c.id === helperId);
+      expect(helperEntry).toBeDefined();
+      expect(helperEntry?.hiddenByDefault).toBe(true);
+      expect(helperEntry?.warnings).toContain('helperMonthlyLimit');
+
+      // 翌月（6月）では通常候補に再び表示される
+      const juneSchedules = await seedSchedule(t.request, 2027, 6);
+      const juneCands = await t.request
+        .get(`/api/assignments/candidates?date=${juneSchedules[0].date}`)
+        .expect(200);
+      expect((juneCands.body as Array<{ id: string }>).some((c) => c.id === helperId)).toBe(true);
+    });
   });
 
   describe('Split-class language coverage', () => {

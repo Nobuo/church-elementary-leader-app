@@ -84,6 +84,9 @@ export function getAssignmentCandidates(
       if (!m.isAvailableOn(date)) exclusionWarnings.push('unavailableDate');
       if (isEventDay && m.memberType === MemberType.HELPER)
         exclusionWarnings.push('helperOnEventDay');
+      if (m.memberType === MemberType.HELPER && checkMonthlyDuplicate(m.id, monthAssignments)) {
+        exclusionWarnings.push('helperMonthlyLimit');
+      }
 
       if (isEbtDay && m.language === Language.ENGLISH) {
         let hasNonEbtDate = true;
