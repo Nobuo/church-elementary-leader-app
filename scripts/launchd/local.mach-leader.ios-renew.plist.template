@@ -19,6 +19,8 @@
     <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>IOS_DEVICE_ID</key>
     <string>__DEVICE_ID__</string>
+    <key>IOS_WATCH_DEVICE_ID</key>
+    <string>__WATCH_DEVICE_ID__</string>
     <key>IOS_BUILD_CONFIGURATION</key>
     <string>__BUILD_CONFIGURATION__</string>
     <key>IOS_RENEW_LOG_DIR</key>

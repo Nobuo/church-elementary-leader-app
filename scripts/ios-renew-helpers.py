@@ -82,6 +82,9 @@ def cmd_select_device(args: argparse.Namespace) -> int:
 
     devices = [_extract_device(d) for d in (payload.get("result") or {}).get("devices") or []]
     requested = (args.device_id or "").strip()
+    target_platform = (args.platform or "ios").lower()
+    expected_family = "applewatch" if target_platform == "watchos" else "iphone"
+    platform_label = "Apple Watch" if target_platform == "watchos" else "iPhone"
 
     if requested:
         matches = [
@@ -102,15 +105,15 @@ def cmd_select_device(args: argparse.Namespace) -> int:
         candidates = [
             d
             for d in devices
-            if d["osPlatform"].lower() == "ios"
-            and d["productFamily"].lower() == "iphone"
+            if d["osPlatform"].lower() == target_platform
+            and d["productFamily"].lower() == expected_family
             and d["fidelity"].lower() in ("", "physical")
             and d["pairingState"] == "paired"
             and d["udid"]
         ]
         if not candidates:
             sys.stderr.write(
-                "No paired physical iPhone found via devicectl (check Wi-Fi or USB connection).\n"
+                f"No paired physical {platform_label} found via devicectl (check Wi-Fi or USB connection).\n"
             )
             return 1
 
@@ -248,6 +251,7 @@ def cmd_render_plist(args: argparse.Namespace) -> int:
         "__REPO_ROOT__": xml_escape(args.repo_root),
         "__HOME__": xml_escape(args.home),
         "__DEVICE_ID__": xml_escape(args.device_id),
+        "__WATCH_DEVICE_ID__": xml_escape(args.watch_device_id),
         "__BUILD_CONFIGURATION__": xml_escape(args.build_configuration),
         "__LOG_DIR__": xml_escape(args.log_dir),
         "__WEEKDAY__": str(args.weekday),
@@ -271,9 +275,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Helpers for scripts/ios-renew.sh")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_select = sub.add_parser("select-device", help="Select target paired iPhone from devicectl JSON")
+    p_select = sub.add_parser(
+        "select-device", help="Select target paired iPhone or Apple Watch from devicectl JSON"
+    )
     p_select.add_argument("--json", dest="json_path", required=True)
     p_select.add_argument("--device-id", default="")
+    p_select.add_argument("--platform", choices=["ios", "watchos"], default="ios")
     p_select.set_defaults(func=cmd_select_device)
 
     p_exp = sub.add_parser(
@@ -297,6 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--repo-root", required=True)
     p_render.add_argument("--home", required=True)
     p_render.add_argument("--device-id", default="")
+    p_render.add_argument("--watch-device-id", default="")
     p_render.add_argument("--build-configuration", default="Debug")
     p_render.add_argument("--log-dir", required=True)
     p_render.add_argument("--weekday", type=int, default=6)
