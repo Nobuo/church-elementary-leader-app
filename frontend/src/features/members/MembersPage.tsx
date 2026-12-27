@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { MemberFormDialog } from '@/features/members/MemberFormDialog';
+import { formatUnavailableWeeksLabel } from '@/features/members/unavailability-format';
 import { cn } from '@/lib/utils';
 import type { MemberDto, MemberFormInput } from '@/types/api';
 
@@ -338,6 +339,11 @@ export function MembersPage({ refreshSignal }: MembersPageProps) {
                             <Badge variant="slate">{datesLabel}</Badge>
                           ) : (
                             <span>{datesLabel}</span>
+                          )}
+                          {m.unavailableWeeks && m.unavailableWeeks.length > 0 && (
+                            <Badge variant="amber">
+                              {formatUnavailableWeeksLabel(m.unavailableWeeks, lang)}
+                            </Badge>
                           )}
                           {m.unavailablePeriods && m.unavailablePeriods.length > 0 && (
                             <Badge variant="orange">

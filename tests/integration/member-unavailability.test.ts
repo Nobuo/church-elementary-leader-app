@@ -148,4 +148,108 @@ describe('Member unavailabilities integration', () => {
       db.close();
     }
   });
+
+  it('persists recurring unavailableWeeks and enforces them in auto-generation, candidates, manual adjust, and history restore', async () => {
+    const db = createDatabase(':memory:');
+    try {
+      const memberRepo = new SqliteMemberRepository(db);
+      const scheduleRepo = new SqliteScheduleRepository(db);
+      const assignmentRepo = new SqliteAssignmentRepository(db);
+      const app = createServer(memberRepo, scheduleRepo, assignmentRepo, { db });
+      const req = request(app);
+
+      const members = await seedStandardMembers(req);
+      const target = members[0];
+
+      // 不正な週番号は 400
+      await req
+        .put(`/api/members/${target.id}`)
+        .send({ unavailableWeeks: [0] })
+        .expect(400);
+      await req
+        .put(`/api/members/${target.id}`)
+        .send({ unavailableWeeks: [6] })
+        .expect(400);
+
+      // 毎月 第3日曜・第4日曜を不可に設定
+      const updated = await req
+        .put(`/api/members/${target.id}`)
+        .send({ unavailableWeeks: [4, 3] })
+        .expect(200);
+      expect(updated.body.unavailableWeeks).toEqual([3, 4]);
+
+      // 2027年1月・2月で自動生成（1月の第3日曜=1/17, 第4日曜=1/24、2月の第3日曜=2/21, 第4日曜=2/28）
+      await seedSchedule(req, 2027, 1);
+      await seedSchedule(req, 2027, 2);
+      const janGen = await req
+        .post('/api/assignments/generate')
+        .send({ year: 2027, month: 1 })
+        .expect(200);
+      const febGen = await req
+        .post('/api/assignments/generate')
+        .send({ year: 2027, month: 2 })
+        .expect(200);
+
+      const blockedDates = new Set(['2027-01-17', '2027-01-24', '2027-02-21', '2027-02-28']);
+      for (const a of [
+        ...(janGen.body.assignments as Array<{ date: string; members: Array<{ id: string }> }>),
+        ...(febGen.body.assignments as Array<{ date: string; members: Array<{ id: string }> }>),
+      ]) {
+        if (blockedDates.has(a.date)) {
+          expect(a.members.map((m) => m.id)).not.toContain(target.id);
+        }
+      }
+
+      // 手動候補: 第3日曜(2027-01-17)はデフォルト非表示、includeNonRecommended=true で unavailableDate 警告
+      const defCand3rd = await req.get('/api/assignments/candidates?date=2027-01-17').expect(200);
+      expect((defCand3rd.body as Array<{ id: string }>).some((c) => c.id === target.id)).toBe(
+        false,
+      );
+
+      const allCand3rd = await req
+        .get('/api/assignments/candidates?date=2027-01-17&includeNonRecommended=true')
+        .expect(200);
+      const entry3rd = (
+        allCand3rd.body as Array<{ id: string; warnings: string[]; hiddenByDefault: boolean }>
+      ).find((c) => c.id === target.id);
+      expect(entry3rd?.warnings).toContain('unavailableDate');
+      expect(entry3rd?.hiddenByDefault).toBe(true);
+
+      // 第2日曜(2027-01-10)は通常候補に表示される
+      const defCand2nd = await req.get('/api/assignments/candidates?date=2027-01-10').expect(200);
+      expect((defCand2nd.body as Array<{ id: string }>).some((c) => c.id === target.id)).toBe(true);
+
+      // 第3日曜(2027-01-17)に手動差し替えすると UNAVAILABLE_DATE 警告が返る
+      const thirdSunAssign = (
+        janGen.body.assignments as Array<{
+          id: string;
+          date: string;
+          members: Array<{ id: string }>;
+        }>
+      ).find((a) => a.date === '2027-01-17')!;
+      const adjustRes = await req
+        .put(`/api/assignments/${thirdSunAssign.id}/adjust`)
+        .send({ oldMemberId: thirdSunAssign.members[0].id, newMemberId: target.id })
+        .expect(200);
+      expect(
+        (adjustRes.body.violations as Array<{ type: string }>).some(
+          (v) => v.type === 'UNAVAILABLE_DATE',
+        ),
+      ).toBe(true);
+
+      // 履歴から update_member 前の版へ復元すると unavailableWeeks も [] に戻る
+      const histRes = await req.get('/api/history').expect(200);
+      const beforeUpdateEntry = (
+        histRes.body.entries as Array<{ id: number; action: string }>
+      ).find((e) => e.action === 'update_member')!;
+      await req.post(`/api/history/${beforeUpdateEntry.id}/restore`).expect(200);
+      const afterRestore = await req.get('/api/members').expect(200);
+      const restoredTarget = (
+        afterRestore.body as Array<{ id: string; unavailableWeeks: number[] }>
+      ).find((m) => m.id === target.id);
+      expect(restoredTarget?.unavailableWeeks).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

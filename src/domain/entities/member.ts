@@ -33,20 +33,45 @@ export interface MemberProps {
   readonly spouseId: MemberId | null;
   readonly availableDates: readonly string[] | null; // ISO形式の日付文字列
   readonly unavailablePeriods: readonly MemberUnavailability[];
+  /** 毎月第N日曜日（1〜5）は不可という繰り返し条件 */
+  readonly unavailableWeeks: readonly number[];
   readonly isActive: boolean;
   readonly excludeFromAutoAssign: boolean;
 }
 
 export type CreateMemberInput = Omit<
   MemberProps,
-  'id' | 'isActive' | 'notes' | 'excludeFromAutoAssign' | 'unavailablePeriods'
+  'id' | 'isActive' | 'notes' | 'excludeFromAutoAssign' | 'unavailablePeriods' | 'unavailableWeeks'
 > & {
   readonly notes?: string;
   readonly excludeFromAutoAssign?: boolean;
   readonly unavailablePeriods?: readonly MemberUnavailabilityInput[];
+  readonly unavailableWeeks?: readonly number[];
 };
 
 const MAX_UNAVAILABILITY_REASON_LENGTH = 200;
+
+/**
+ * YYYY-MM-DD がその月の第何日曜日か（1〜5）を返す。日曜日でない／不正な日付なら null。
+ */
+export function getNthSundayOfMonth(dateStr: string): number | null {
+  if (!isValidDateString(dateStr)) return null;
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const d = new Date(year, month - 1, day);
+  if (d.getDay() !== 0) return null;
+  return Math.floor((day - 1) / 7) + 1;
+}
+
+function normalizeUnavailableWeeks(inputs: readonly number[]): Result<number[]> {
+  const unique = new Set<number>();
+  for (const w of inputs) {
+    if (!Number.isInteger(w) || w < 1 || w > 5) {
+      return err(`Invalid unavailable week: ${String(w)} (must be an integer between 1 and 5)`);
+    }
+    unique.add(w);
+  }
+  return ok([...unique].sort((a, b) => a - b));
+}
 
 function normalizeUnavailablePeriods(
   inputs: readonly MemberUnavailabilityInput[],
@@ -95,6 +120,7 @@ export class Member {
   readonly spouseId: MemberId | null;
   readonly availableDates: readonly string[] | null;
   readonly unavailablePeriods: readonly MemberUnavailability[];
+  readonly unavailableWeeks: readonly number[];
   readonly isActive: boolean;
   readonly excludeFromAutoAssign: boolean;
 
@@ -110,6 +136,7 @@ export class Member {
     this.spouseId = props.spouseId;
     this.availableDates = props.availableDates;
     this.unavailablePeriods = props.unavailablePeriods;
+    this.unavailableWeeks = props.unavailableWeeks;
     this.isActive = props.isActive;
     this.excludeFromAutoAssign = props.excludeFromAutoAssign;
   }
@@ -134,6 +161,9 @@ export class Member {
     const periodsResult = normalizeUnavailablePeriods(input.unavailablePeriods ?? []);
     if (!periodsResult.ok) return periodsResult;
 
+    const weeksResult = normalizeUnavailableWeeks(input.unavailableWeeks ?? []);
+    if (!weeksResult.ok) return weeksResult;
+
     return ok(
       new Member({
         ...input,
@@ -142,29 +172,36 @@ export class Member {
         isActive: true,
         excludeFromAutoAssign: input.excludeFromAutoAssign ?? false,
         unavailablePeriods: periodsResult.value,
+        unavailableWeeks: weeksResult.value,
       }),
     );
   }
 
   static reconstruct(
-    props: Omit<MemberProps, 'excludeFromAutoAssign' | 'unavailablePeriods'> & {
+    props: Omit<
+      MemberProps,
+      'excludeFromAutoAssign' | 'unavailablePeriods' | 'unavailableWeeks'
+    > & {
       readonly excludeFromAutoAssign?: boolean;
       readonly unavailablePeriods?: readonly MemberUnavailability[];
+      readonly unavailableWeeks?: readonly number[];
     },
   ): Member {
     return new Member({
       ...props,
       excludeFromAutoAssign: props.excludeFromAutoAssign ?? false,
       unavailablePeriods: props.unavailablePeriods ?? [],
+      unavailableWeeks: props.unavailableWeeks ?? [],
     });
   }
 
   update(
-    changes: Partial<Omit<MemberProps, 'id' | 'unavailablePeriods'>> & {
+    changes: Partial<Omit<MemberProps, 'id' | 'unavailablePeriods' | 'unavailableWeeks'>> & {
       readonly unavailablePeriods?: readonly MemberUnavailabilityInput[];
+      readonly unavailableWeeks?: readonly number[];
     },
   ): Result<Member> {
-    const { unavailablePeriods: rawPeriods, ...restChanges } = changes;
+    const { unavailablePeriods: rawPeriods, unavailableWeeks: rawWeeks, ...restChanges } = changes;
     let unavailablePeriods = this.unavailablePeriods;
     if (rawPeriods !== undefined) {
       const periodsResult = normalizeUnavailablePeriods(rawPeriods);
@@ -172,10 +209,18 @@ export class Member {
       unavailablePeriods = periodsResult.value;
     }
 
+    let unavailableWeeks = this.unavailableWeeks;
+    if (rawWeeks !== undefined) {
+      const weeksResult = normalizeUnavailableWeeks(rawWeeks);
+      if (!weeksResult.ok) return weeksResult;
+      unavailableWeeks = weeksResult.value;
+    }
+
     const updated: MemberProps = {
       ...this.toProps(),
       ...restChanges,
       unavailablePeriods,
+      unavailableWeeks,
     };
 
     if (!updated.name.trim()) {
@@ -230,6 +275,12 @@ export class Member {
     if (this.unavailablePeriods.some((p) => dateStr >= p.startDate && dateStr <= p.endDate)) {
       return false;
     }
+    if (this.unavailableWeeks.length > 0) {
+      const nthSunday = getNthSundayOfMonth(dateStr);
+      if (nthSunday !== null && this.unavailableWeeks.includes(nthSunday)) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -246,6 +297,7 @@ export class Member {
       spouseId: this.spouseId,
       availableDates: this.availableDates,
       unavailablePeriods: this.unavailablePeriods,
+      unavailableWeeks: this.unavailableWeeks,
       isActive: this.isActive,
       excludeFromAutoAssign: this.excludeFromAutoAssign,
     };

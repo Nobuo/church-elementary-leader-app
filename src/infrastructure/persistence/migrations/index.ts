@@ -16,6 +16,7 @@ import { migration013 } from './013-combined-leader-count.js';
 import { migration014 } from './014-history-snapshots.js';
 import { migration015 } from './015-member-exclude-from-auto-assign.js';
 import { migration016 } from './016-member-unavailabilities.js';
+import { migration017 } from './017-member-unavailable-weeks.js';
 
 export type { Migration } from './migration.js';
 
@@ -36,6 +37,7 @@ export const migrations: Migration[] = [
   migration014,
   migration015,
   migration016,
+  migration017,
 ];
 
 export function runMigrations(db: AppDatabase): void {

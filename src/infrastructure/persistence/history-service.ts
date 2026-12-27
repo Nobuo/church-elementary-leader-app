@@ -45,6 +45,7 @@ interface MemberRow {
   is_active: number;
   notes: string;
   exclude_from_auto_assign?: number;
+  unavailable_weeks?: string | null;
 }
 
 interface ScheduleRow {
@@ -205,8 +206,8 @@ export class HistoryService {
 
         const insertMember = this.db.prepare(
           `INSERT INTO members
-            (id, name, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active, notes, exclude_from_auto_assign)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (id, name, gender, language, grade_group, member_type, same_gender_only, spouse_id, available_dates, is_active, notes, exclude_from_auto_assign, unavailable_weeks)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         );
         for (const m of payload.members) {
           insertMember.run(
@@ -222,6 +223,7 @@ export class HistoryService {
             m.is_active,
             m.notes ?? '',
             m.exclude_from_auto_assign ?? 0,
+            m.unavailable_weeks ?? '[]',
           );
         }
 

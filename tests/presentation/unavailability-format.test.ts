@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   detectFullCalendarMonth,
   formatUnavailablePeriodLabel,
+  formatUnavailableWeeksLabel,
   monthToDateRange,
 } from '../../frontend/src/features/members/unavailability-format';
 
@@ -49,5 +50,13 @@ describe('unavailability-format helpers', () => {
         'ja',
       ),
     ).toBe('2027-01-10 ~ 2027-01-24 (出張)');
+  });
+
+  it('formats recurring unavailable Sundays in ja and en', () => {
+    expect(formatUnavailableWeeksLabel([], 'ja')).toBe('');
+    expect(formatUnavailableWeeksLabel([3], 'ja')).toBe('毎月 第3日曜不可');
+    expect(formatUnavailableWeeksLabel([4, 3, 3], 'ja')).toBe('毎月 第3・第4日曜不可');
+    expect(formatUnavailableWeeksLabel([3], 'en')).toBe('Off: 3rd Sun');
+    expect(formatUnavailableWeeksLabel([1, 4], 'en')).toBe('Off: 1st, 4th Sun');
   });
 });

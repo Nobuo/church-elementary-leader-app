@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import {
   formatUnavailablePeriodLabel,
   monthToDateRange,
@@ -47,6 +48,7 @@ export function MemberFormDialog({
   const [dates, setDates] = useState<string[]>([]);
   const [dateInput, setDateInput] = useState('');
   const [unavailablePeriods, setUnavailablePeriods] = useState<MemberUnavailabilityDto[]>([]);
+  const [unavailableWeeks, setUnavailableWeeks] = useState<number[]>([]);
   const [unavailMonth, setUnavailMonth] = useState('');
   const [unavailStart, setUnavailStart] = useState('');
   const [unavailEnd, setUnavailEnd] = useState('');
@@ -80,6 +82,7 @@ export function MemberFormDialog({
         reason: p.reason,
       })),
     );
+    setUnavailableWeeks([...(member?.unavailableWeeks ?? [])].sort((a, b) => a - b));
     setDateInput('');
     setUnavailMonth('');
     setUnavailStart('');
@@ -148,6 +151,12 @@ export function MemberFormDialog({
     setUnavailablePeriods((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleToggleUnavailableWeek = (week: number) => {
+    setUnavailableWeeks((prev) =>
+      prev.includes(week) ? prev.filter((w) => w !== week) : [...prev, week].sort((a, b) => a - b),
+    );
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -164,6 +173,7 @@ export function MemberFormDialog({
         spouseId: memberType === 'PARENT_COUPLE' && spouseId ? spouseId : null,
         availableDates: allDates || dates.length === 0 ? null : dates,
         unavailablePeriods,
+        unavailableWeeks,
       };
       await onSubmit(payload, member?.id);
     } finally {
@@ -374,6 +384,39 @@ export function MemberFormDialog({
               )}
             </div>
           )}
+        </div>
+
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <div>
+            <div className="text-xs font-semibold text-slate-700">{t('unavailableWeeks')}</div>
+            <p className="text-[11px] text-slate-500">{t('unavailableWeeksHint')}</p>
+          </div>
+          <div id="unavail-weeks-picker" className="flex flex-wrap gap-2 pt-0.5">
+            {([1, 2, 3, 4, 5] as const).map((week) => {
+              const checked = unavailableWeeks.includes(week);
+              const labelKey = `nthSunday${week}` as const;
+              return (
+                <label
+                  key={week}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer select-none',
+                    checked
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <input
+                    id={`form-unavail-week-${week}`}
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleToggleUnavailableWeek(week)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>{t(labelKey)}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
 
         <div className="space-y-2.5 rounded-lg border border-slate-200 p-3">

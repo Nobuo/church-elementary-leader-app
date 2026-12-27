@@ -125,3 +125,39 @@ test('register and edit member unavailable periods (month and date range) via UI
   await expect(page.locator('#member-dialog')).not.toBeVisible();
   await expect(page.locator('#members-body tr:first-child')).toContainText('不可 1件');
 });
+
+test('register and edit recurring unavailable Sundays (Nth Sunday) via UI', async ({
+  page,
+  request,
+}) => {
+  await seedStandardMembers(request);
+  await page.goto('/');
+  await page.waitForSelector('#members-body tr');
+
+  // 先頭メンバーの編集ダイアログを開く
+  await page.click('#members-body tr:first-child button:has-text("編集")');
+  await expect(page.locator('#member-dialog')).toBeVisible();
+
+  // 第3日曜・第4日曜をチェックして保存
+  await page.check('#form-unavail-week-3');
+  await page.check('#form-unavail-week-4');
+  await page.click('#member-form button[type="submit"]');
+  await expect(page.locator('#member-dialog')).not.toBeVisible();
+
+  // 一覧に「毎月 第3・第4日曜不可」バッジが表示される
+  await expect(page.locator('#members-body tr:first-child')).toContainText('毎月 第3・第4日曜不可');
+
+  // 再度開いてチェック状態が維持されていることを確認し、第4日曜を解除して保存
+  await page.click('#members-body tr:first-child button:has-text("編集")');
+  await expect(page.locator('#form-unavail-week-3')).toBeChecked();
+  await expect(page.locator('#form-unavail-week-4')).toBeChecked();
+  await page.uncheck('#form-unavail-week-4');
+  await page.click('#member-form button[type="submit"]');
+  await expect(page.locator('#member-dialog')).not.toBeVisible();
+
+  await expect(page.locator('#members-body tr:first-child')).toContainText('毎月 第3日曜不可');
+
+  // 英語表示の確認
+  await page.selectOption('#lang-select', 'en');
+  await expect(page.locator('#members-body tr:first-child')).toContainText('Off: 3rd Sun');
+});
