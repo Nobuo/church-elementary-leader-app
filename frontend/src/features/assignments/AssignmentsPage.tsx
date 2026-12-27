@@ -68,7 +68,6 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
   const [pickerRequest, setPickerRequest] = useState<CandidatePickerRequest | null>(null);
   const [notePreview, setNotePreview] = useState<{ name: string; notes: string } | null>(null);
   const [lineDialogOpen, setLineDialogOpen] = useState(false);
-  const [lineText, setLineText] = useState('');
 
   const calYear = getCalendarYear(fiscalYear, month);
 
@@ -318,16 +317,6 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
     }
   };
 
-  const handleExportLine = async () => {
-    try {
-      const result = await api.exportLineText(calYear, month, lang);
-      setLineText(result.text);
-      setLineDialogOpen(true);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed to export LINE text', 'error');
-    }
-  };
-
   return (
     <section id="page-assignments" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -345,7 +334,12 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
             <Sparkles className="h-3.5 w-3.5" />
             <span>{t('autoGenerate')}</span>
           </Button>
-          <Button id="btn-export-line" variant="outline" size="sm" onClick={handleExportLine}>
+          <Button
+            id="btn-export-line"
+            variant="outline"
+            size="sm"
+            onClick={() => setLineDialogOpen(true)}
+          >
             <MessageSquareText className="h-3.5 w-3.5" />
             <span>{t('exportLine')}</span>
           </Button>
@@ -664,7 +658,12 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
         onConfirm={handleConfirmCandidate}
       />
 
-      <LineExportDialog open={lineDialogOpen} text={lineText} onOpenChange={setLineDialogOpen} />
+      <LineExportDialog
+        open={lineDialogOpen}
+        year={calYear}
+        month={month}
+        onOpenChange={setLineDialogOpen}
+      />
 
       <Dialog
         id="member-note-dialog"

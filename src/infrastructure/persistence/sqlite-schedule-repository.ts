@@ -85,4 +85,11 @@ export class SqliteScheduleRepository implements ScheduleRepository {
       .all(fiscalYear) as ScheduleRow[];
     return rows.map(rowToSchedule);
   }
+
+  findFromDate(startDate: string): Schedule[] {
+    const rows = this.db
+      .prepare('SELECT * FROM schedules WHERE date >= ? ORDER BY date')
+      .all(startDate) as ScheduleRow[];
+    return rows.map(rowToSchedule);
+  }
 }

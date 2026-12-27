@@ -5,6 +5,17 @@ export type MemberType = 'PARENT_COUPLE' | 'PARENT_SINGLE' | 'HELPER';
 export type SplitType = 'standard' | 'senior_discussion';
 export type LeaderCount = 3 | 4;
 export type AppLang = 'ja' | 'en';
+export type LineExportLang = 'both' | 'ja' | 'en';
+export type LineExportRange = '1m' | '3m' | '6m' | 'all_future';
+
+export interface LineExportResultDto {
+  text: string;
+  startYear: number;
+  startMonth: number;
+  endYear: number;
+  endMonth: number;
+  monthCount: number;
+}
 
 export interface MemberUnavailabilityDto {
   id?: string;
