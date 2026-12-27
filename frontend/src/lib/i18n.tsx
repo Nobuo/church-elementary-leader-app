@@ -205,6 +205,8 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
     'violations.helperOnlyGroup':
       'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
+    'violations.rotationSkip':
+      '{name}さんが優先割当されました（制約競合により{skipped}さんのローテーションを一周飛ばし）',
     'violations.gradeGroupMismatch':
       '{name}さんは{registered}ですが{assigned}枠に割り当てられています',
     'violations.unavailableDate': '{name}さんは{date}に参加不可（お休み）設定があります',
@@ -440,6 +442,8 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
     'violations.helperOnlyGroup':
       'Group cannot consist only of helpers (at least 1 parent is required)',
+    'violations.rotationSkip':
+      '{name} was assigned ahead of rotation (skipped {skipped} due to constraint conflict)',
     'violations.gradeGroupMismatch':
       '{name} is registered as {registered} but assigned to {assigned} slot',
     'violations.unavailableDate': '{name} is marked unavailable on {date}',

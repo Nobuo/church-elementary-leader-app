@@ -13,6 +13,7 @@ export const ViolationType = {
   GRADE_GROUP_MISMATCH: 'GRADE_GROUP_MISMATCH',
   UNAVAILABLE_DATE: 'UNAVAILABLE_DATE',
   HELPER_ONLY_GROUP: 'HELPER_ONLY_GROUP',
+  ROTATION_SKIP: 'ROTATION_SKIP',
 } as const;
 
 export type ViolationType = (typeof ViolationType)[keyof typeof ViolationType];

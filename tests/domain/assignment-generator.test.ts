@@ -1908,4 +1908,189 @@ describe('generateAssignments', () => {
       expect(violations.some((v) => v.type === ViolationType.HELPER_ONLY_GROUP)).toBe(true);
     });
   });
+
+  describe('hard monthly uniqueness and fair peer-group rotation', () => {
+    it('never assigns any parent twice in the same month across 3 split days by crossing over fresh UPPER BOTH', () => {
+      const members = [
+        makeMember('U-BOTH-1', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-BOTH-2', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-BOTH-3', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-BOTH-4', { gradeGroup: GradeGroup.UPPER, language: Language.BOTH }),
+        makeMember('U-JP-1', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('U-JP-2', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('U-JP-3', { gradeGroup: GradeGroup.UPPER, language: Language.JAPANESE }),
+        makeMember('L-BOTH-Parent', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH }),
+        makeMember('L-BOTH-Helper', {
+          gradeGroup: GradeGroup.LOWER,
+          language: Language.BOTH,
+          memberType: MemberType.HELPER,
+        }),
+        makeMember('L-JP-1', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
+        makeMember('L-JP-2', { gradeGroup: GradeGroup.LOWER, language: Language.JAPANESE }),
+        makeMember('L-EN-1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH }),
+      ];
+
+      const schedules = [
+        makeSplitSchedule('2027-02-07'),
+        makeSplitSchedule('2027-02-14'),
+        makeSplitSchedule('2027-02-28').toggleEbt(),
+      ];
+
+      for (let run = 0; run < 20; run++) {
+        const counts = new Map<MemberId, number>();
+        members.forEach((m) => counts.set(m.id, 0));
+
+        const { assignments, violations } = generateAssignments(schedules, members, [], counts);
+        expect(assignments).toHaveLength(6);
+
+        const monthCounts = new Map<MemberId, number>();
+        for (const a of assignments) {
+          for (const mid of a.memberIds) {
+            monthCounts.set(mid, (monthCounts.get(mid) ?? 0) + 1);
+          }
+        }
+        for (const [, cnt] of monthCounts) {
+          expect(cnt).toBe(1);
+        }
+        expect(violations.filter((v) => v.type === ViolationType.MONTHLY_DUPLICATE)).toHaveLength(
+          0,
+        );
+      }
+    });
+
+    it('emits explicit MONTHLY_DUPLICATE warning when member pool is too small to avoid duplicates', () => {
+      const members = [
+        makeMember('P1-JP', { language: Language.JAPANESE }),
+        makeMember('P2-EN', { language: Language.ENGLISH }),
+        makeMember('P3-BOTH', { language: Language.BOTH }),
+        makeMember('P4-JP', { language: Language.JAPANESE }),
+      ];
+
+      const schedules = [makeSchedule('2027-04-04'), makeSchedule('2027-04-18')];
+      const counts = new Map<MemberId, number>();
+      members.forEach((m) => counts.set(m.id, 0));
+
+      const { assignments, violations } = generateAssignments(schedules, members, [], counts);
+      expect(assignments).toHaveLength(2);
+      const dupViolations = violations.filter((v) => v.type === ViolationType.MONTHLY_DUPLICATE);
+      expect(dupViolations.length).toBeGreaterThanOrEqual(2);
+      expect(dupViolations[0].messageKey).toBe('violations.monthlyDuplicateNamed');
+    });
+
+    it('prioritizes peers who have not yet had a turn and have the longest gap since last assignment', () => {
+      // 同じ UPPER/PARENT の4名: P1・P2は先月担当済み、P3は2ヶ月前、P4は未担当
+      const p1 = makeMember('P1-Recent', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const p2 = makeMember('P2-Recent', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const p3 = makeMember('P3-Older', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const p4 = makeMember('P4-Waiting', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const en1 = makeMember('EN1', { gradeGroup: GradeGroup.LOWER, language: Language.ENGLISH });
+      const both1 = makeMember('BOTH1', { gradeGroup: GradeGroup.LOWER, language: Language.BOTH });
+
+      const members = [p1, p2, p3, p4, en1, both1];
+
+      const novSched = makeSchedule('2026-11-08');
+      const decSched = makeSchedule('2026-12-13');
+      const janSched = makeSchedule('2027-01-17');
+
+      const existing = [
+        Assignment.create(novSched.id, 1, [p3.id, en1.id, both1.id]),
+        Assignment.create(decSched.id, 1, [p1.id, p2.id, en1.id]),
+      ];
+
+      const counts = new Map<MemberId, number>([
+        [p1.id, 2],
+        [p2.id, 2],
+        [p3.id, 2],
+        [p4.id, 1],
+        [en1.id, 2],
+        [both1.id, 2],
+      ]);
+
+      for (let run = 0; run < 20; run++) {
+        const { assignments } = generateAssignments(
+          [janSched],
+          members,
+          existing,
+          new Map(counts),
+          [novSched, decSched, janSched],
+        );
+        expect(assignments).toHaveLength(1);
+        // 未担当の P4 と間隔が長い P3 が優先され、先月担当した P1・P2 が一周飛ばししないこと
+        expect(assignments[0].containsMember(p4.id)).toBe(true);
+        expect(assignments[0].containsMember(p1.id)).toBe(false);
+        expect(assignments[0].containsMember(p2.id)).toBe(false);
+      }
+    });
+
+    it('emits ROTATION_SKIP warning when a hard constraint forces skipping an available peer', () => {
+      // 同ピア（UPPER/PARENT）に待機中の JP-Waiting（直近0回）と、直近1回の BOTH-Used がいる。
+      // 他メンバーが全員 JP のため、英語カバー（ハード制約）を満たすために BOTH-Used が選ばれざるを得ないケース。
+      const bothUsed = makeMember('BOTH-Used', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.BOTH,
+      });
+      const jpWaiting = makeMember('JP-Waiting', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const jp2 = makeMember('JP-2', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const jp3 = makeMember('JP-3', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+
+      const novSched = makeSchedule('2026-11-08');
+      const janSched = makeSchedule('2027-01-10');
+      const existing = [Assignment.create(novSched.id, 1, [bothUsed.id, jp2.id, jp3.id])];
+      const counts = new Map<MemberId, number>([
+        [bothUsed.id, 1],
+        [jpWaiting.id, 0],
+        [jp2.id, 1],
+        [jp3.id, 1],
+      ]);
+
+      // jp2 と jp3 を除外して jpWaiting + bothUsed + もう1人だけだと jpWaiting も選ばれるため、
+      // 待機中の JP-WaitingA と JP-WaitingB の2人を用意する（3枠: bothUsed + JP-WaitingA + JP-WaitingB だと全員入る -> 3人用意すれば1人が必ず漏れる！）
+      const jpWaiting2 = makeMember('JP-Waiting-2', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      const jpWaiting3 = makeMember('JP-Waiting-3', {
+        gradeGroup: GradeGroup.UPPER,
+        language: Language.JAPANESE,
+      });
+      counts.set(jpWaiting2.id, 0);
+      counts.set(jpWaiting3.id, 0);
+
+      const { assignments, violations } = generateAssignments(
+        [janSched],
+        [bothUsed, jpWaiting, jpWaiting2, jpWaiting3],
+        existing,
+        counts,
+        [novSched, janSched],
+      );
+
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0].containsMember(bothUsed.id)).toBe(true);
+      const skipViolations = violations.filter((v) => v.type === ViolationType.ROTATION_SKIP);
+      expect(skipViolations.length).toBeGreaterThanOrEqual(1);
+      expect(skipViolations[0].messageKey).toBe('violations.rotationSkip');
+      expect(skipViolations[0].messageParams.name).toBe('BOTH-Used');
+    });
+  });
 });
