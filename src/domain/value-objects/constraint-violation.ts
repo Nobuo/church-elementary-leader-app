@@ -12,6 +12,7 @@ export const ViolationType = {
   EXCESSIVE_COUNT: 'EXCESSIVE_COUNT',
   GRADE_GROUP_MISMATCH: 'GRADE_GROUP_MISMATCH',
   UNAVAILABLE_DATE: 'UNAVAILABLE_DATE',
+  HELPER_ONLY_GROUP: 'HELPER_ONLY_GROUP',
 } as const;
 
 export type ViolationType = (typeof ViolationType)[keyof typeof ViolationType];
