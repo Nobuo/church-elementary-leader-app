@@ -4,6 +4,7 @@ import LeaderMCPCore
 struct SchedulesView: View {
     @Environment(AppState.self) private var state
     @State private var editingSchedule: ScheduleDTO?
+    @State private var showingLineSheet = false
 
     var body: some View {
         NavigationStack {
@@ -112,7 +113,14 @@ struct SchedulesView: View {
                 await state.refreshSchedules()
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showingLineSheet = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel(state.isJapanese ? "LINE用にコピー" : "Copy for LINE")
+
                     Button {
                         Task { await state.generateSchedules() }
                     } label: {
@@ -123,6 +131,13 @@ struct SchedulesView: View {
             }
             .task {
                 await state.refreshSchedules()
+            }
+            .sheet(isPresented: $showingLineSheet) {
+                LineMessageSheet(
+                    initialYear: state.selectedYear,
+                    initialMonth: state.selectedMonth
+                )
+                .environment(state)
             }
             .sheet(item: $editingSchedule) { sched in
                 EventNameSheet(schedule: sched)

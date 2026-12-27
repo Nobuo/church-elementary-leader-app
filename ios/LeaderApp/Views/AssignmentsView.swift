@@ -88,14 +88,11 @@ struct AssignmentsView: View {
                     .accessibilityLabel(state.isJapanese ? "担当回数" : "Counts")
 
                     Button {
-                        Task {
-                            await state.loadLineMessage()
-                            showingLineSheet = true
-                        }
+                        showingLineSheet = true
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .accessibilityLabel("LINE")
+                    .accessibilityLabel(state.isJapanese ? "LINE用にコピー" : "Copy for LINE")
 
                     Button {
                         Task { await state.generateAssignments() }
@@ -109,7 +106,11 @@ struct AssignmentsView: View {
                 await state.refreshAssignments()
             }
             .sheet(isPresented: $showingLineSheet) {
-                LineMessageSheet(text: state.lineMessage, isJapanese: state.isJapanese)
+                LineMessageSheet(
+                    initialYear: state.selectedYear,
+                    initialMonth: state.selectedMonth
+                )
+                .environment(state)
             }
             .sheet(isPresented: $showingCountsSheet) {
                 AssignmentCountsSheet(counts: state.assignmentCounts, isJapanese: state.isJapanese)
@@ -347,53 +348,208 @@ private struct CandidatePickerSheet: View {
     }
 }
 
-private struct LineMessageSheet: View {
+struct LineMessageSheet: View {
+    @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
-    let text: String
-    let isJapanese: Bool
+
+    @State private var startYear: Int
+    @State private var startMonth: Int
+    @State private var range: LineExportRange = .oneMonth
+    @State private var exportLang: LineExportLang = .both
+    @State private var generatedText = ""
+    @State private var draftText = ""
+    @State private var resultMeta: LineMessageResponseDTO?
+    @State private var isLoading = false
+    @State private var errorMessage: String?
     @State private var copied = false
+
+    init(initialYear: Int, initialMonth: Int) {
+        _startYear = State(initialValue: initialYear)
+        _startMonth = State(initialValue: initialMonth)
+    }
+
+    private var yearOptions: [Int] {
+        let currentYear = Calendar.current.component(.year, from: Date())
+        let minY = min(startYear, currentYear) - 1
+        let maxY = max(startYear, currentYear) + 2
+        return Array(minY...maxY)
+    }
+
+    private var isEdited: Bool {
+        draftText != generatedText
+    }
+
+    private var loadTaskId: String {
+        "\(startYear)-\(startMonth)-\(range.rawValue)-\(exportLang.rawValue)"
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                ScrollView {
-                    Text(text.isEmpty ? (isJapanese ? "出力データがありません" : "No text available") : text)
-                        .font(.body)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
+            VStack(spacing: 12) {
+                // 開始月・期間・言語コントロール
+                VStack(spacing: 10) {
+                    HStack {
+                        Text(state.isJapanese ? "開始月" : "Start")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Picker(state.isJapanese ? "年" : "Year", selection: $startYear) {
+                            ForEach(yearOptions, id: \.self) { y in
+                                Text(state.isJapanese ? "\(y)年" : String(y)).tag(y)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+
+                        Picker(state.isJapanese ? "月" : "Month", selection: $startMonth) {
+                            ForEach(1...12, id: \.self) { m in
+                                Text(state.isJapanese ? "\(m)月" : "\(m)").tag(m)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                    }
+
+                    Picker(state.isJapanese ? "期間" : "Period", selection: $range) {
+                        ForEach(LineExportRange.allCases) { option in
+                            Text(option.localizedTitle(isJapanese: state.isJapanese)).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker(state.isJapanese ? "言語" : "Language", selection: $exportLang) {
+                        ForEach(LineExportLang.allCases) { option in
+                            Text(option.localizedTitle(isJapanese: state.isJapanese)).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
                 }
+                .padding(12)
                 .background(.secondary.opacity(0.08))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                // 対象期間サマリー + 元に戻す
+                HStack(alignment: .center, spacing: 8) {
+                    if let summary = resultMeta?.localizedRangeSummary(isJapanese: state.isJapanese) {
+                        Text(summary)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(resultMeta?.monthCount == 0 ? .orange : .secondary)
+                    } else {
+                        Text(state.isJapanese ? "コピー前に直接編集できます" : "You can edit before copying")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    if isEdited {
+                        Button {
+                            draftText = generatedText
+                        } label: {
+                            Label(
+                                state.isJapanese ? "元に戻す" : "Reset",
+                                systemImage: "arrow.uturn.backward"
+                            )
+                            .font(.caption)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                ZStack {
+                    TextEditor(text: $draftText)
+                        .font(.system(.footnote, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .background(.secondary.opacity(0.08))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(.secondary.opacity(0.2), lineWidth: 1)
+                        )
+                        .disabled(isLoading)
+
+                    if isLoading {
+                        ProgressView()
+                            .padding(12)
+                            .background(.ultraThinMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                }
 
                 HStack {
                     Button {
                         #if canImport(UIKit)
-                        UIPasteboard.general.string = text
+                        UIPasteboard.general.string = draftText
                         #endif
                         copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            copied = false
+                        }
                     } label: {
                         Label(
-                            copied ? (isJapanese ? "コピーしました" : "Copied") : (isJapanese ? "コピー" : "Copy"),
+                            copied ? (state.isJapanese ? "コピーしました" : "Copied") : (state.isJapanese ? "コピー" : "Copy"),
                             systemImage: copied ? "checkmark" : "doc.on.doc"
                         )
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(isLoading || draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                    ShareLink(item: text) {
-                        Label(isJapanese ? "共有" : "Share", systemImage: "square.and.arrow.up")
+                    ShareLink(item: draftText) {
+                        Label(state.isJapanese ? "共有" : "Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
+                    .disabled(isLoading || draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .padding()
-            .navigationTitle(isJapanese ? "LINE まとめ文章" : "LINE Message")
+            .navigationTitle(state.isJapanese ? "LINE用にコピー" : "Copy for LINE")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isJapanese ? "閉じる" : "Close") { dismiss() }
+                    Button(state.isJapanese ? "閉じる" : "Close") { dismiss() }
                 }
             }
+            .task(id: loadTaskId) {
+                await reloadLineText()
+            }
+        }
+    }
+
+    private func reloadLineText() async {
+        isLoading = true
+        errorMessage = nil
+        copied = false
+        defer { isLoading = false }
+
+        do {
+            let res = try await state.fetchLineMessage(
+                year: startYear,
+                month: startMonth,
+                lang: exportLang,
+                range: range
+            )
+            generatedText = res.text
+            draftText = res.text
+            resultMeta = res
+        } catch {
+            if Task.isCancelled { return }
+            errorMessage = error.localizedDescription
+            generatedText = ""
+            draftText = ""
+            resultMeta = nil
         }
     }
 }
