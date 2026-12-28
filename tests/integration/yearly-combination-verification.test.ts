@@ -26,13 +26,14 @@ describe('Yearly Combination Verification', () => {
     expect(members.length).toBe(10);
 
     // 配偶者制約テストのため、配偶者付きの PARENT_COUPLE を追加する
+    // （言語疎通制約の検証を兼ねて日英両対応とし、BOTH が極端に偏らない構成にする）
     const husband = members[0];
     await t.request
       .post('/api/members')
       .send({
         name: '配偶者A',
         gender: 'FEMALE',
-        language: 'ENGLISH',
+        language: 'BOTH',
         gradeGroup: 'LOWER',
         memberType: 'PARENT_COUPLE',
         sameGenderOnly: false,

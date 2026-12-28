@@ -553,5 +553,78 @@ describe('MCP API (/mcp)', () => {
         ),
       ).toBe(true);
     });
+
+    it('reports LANGUAGE_COMMUNICATION warning in update_day_plan dryRun and candidate picker', async () => {
+      const enParent = (
+        await callTool('register_member', {
+          name: 'ClintTest',
+          gender: 'MALE',
+          language: 'ENGLISH',
+          gradeGroup: 'LOWER',
+          memberType: 'PARENT_SINGLE',
+          sameGenderOnly: false,
+        })
+      ).structuredContent as { id: string };
+      const jpHelper1 = (
+        await callTool('register_member', {
+          name: 'HelperJP1',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        })
+      ).structuredContent as { id: string };
+      const jpHelper2 = (
+        await callTool('register_member', {
+          name: 'HelperJP2',
+          gender: 'FEMALE',
+          language: 'JAPANESE',
+          gradeGroup: 'UPPER',
+          memberType: 'HELPER',
+          sameGenderOnly: false,
+        })
+      ).structuredContent as { id: string };
+
+      const genSched = await callTool('generate_monthly_schedule', { year: 2027, month: 10 });
+      const firstDate = (genSched.structuredContent as { schedules: Array<{ date: string }> })
+        .schedules[0].date;
+
+      const dryPlan = await callTool('update_day_plan', {
+        date: firstDate,
+        mode: 'combined',
+        groups: [{ groupNumber: 1, memberIds: [enParent.id, jpHelper1.id, jpHelper2.id] }],
+        dryRun: true,
+      });
+      expect(dryPlan.isError).toBe(false);
+      const violations = (
+        dryPlan.structuredContent as { violations: Array<{ type: string; messageKey: string }> }
+      ).violations;
+      expect(
+        violations.some(
+          (v) =>
+            v.type === 'LANGUAGE_COMMUNICATION' &&
+            v.messageKey === 'violations.languageCommunication',
+        ),
+      ).toBe(true);
+
+      // 候補取得ツールで、すでに enParent + jpHelper1 が入っている合同日に jpHelper2 を選ぶと languageCommunication 警告が付く
+      const candidatesRes = await callTool('list_assignment_candidates', {
+        date: firstDate,
+        excludeIds: [enParent.id, jpHelper1.id],
+        partnerIds: [enParent.id, jpHelper1.id],
+        includeNonRecommended: true,
+      });
+      expect(candidatesRes.isError).toBe(false);
+      const candidates = (
+        candidatesRes.structuredContent as {
+          candidates: Array<{ id: string; warnings: string[]; recommended: boolean }>;
+        }
+      ).candidates;
+      const helper2Candidate = candidates.find((c) => c.id === jpHelper2.id);
+      expect(helper2Candidate).toBeDefined();
+      expect(helper2Candidate?.recommended).toBe(false);
+      expect(helper2Candidate?.warnings).toContain('languageCommunication');
+    });
   });
 });

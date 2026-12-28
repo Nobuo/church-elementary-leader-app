@@ -9,6 +9,7 @@ import { generateAssignments as generateAlgorithm } from '@domain/services/assig
 import {
   checkExcessiveCount,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkSameGender,
   checkSpouseSameGroupMulti,
   checkMonthlyDuplicate,
@@ -246,6 +247,10 @@ export function adjustAssignment(
     // 言語バランス（2人または3人で有効）
     const langViolation = checkLanguageBalanceGroup(groupMembers);
     if (langViolation) violations.push(langViolation);
+
+    // 言語疎通（英語のみ＋日本語のみの組には日英両対応が必要）
+    const commViolation = checkLanguageCommunication(groupMembers);
+    if (commViolation) violations.push(commViolation);
 
     // 同性制約: 2人ペア（分級日）のみ対象
     if (!isCombinedDay && groupMembers.length === 2) {
@@ -605,6 +610,9 @@ export function assignToVacantSlot(
   if (groupMembers.length >= 2) {
     const langViolation = checkLanguageBalanceGroup(groupMembers);
     if (langViolation) violations.push(langViolation);
+
+    const commViolation = checkLanguageCommunication(groupMembers);
+    if (commViolation) violations.push(commViolation);
 
     if (!isCombinedDay && groupMembers.length === 2) {
       const genderViolation = checkSameGender(groupMembers[0], groupMembers[1]);

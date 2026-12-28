@@ -7,6 +7,7 @@ import { MemberType } from '@domain/value-objects/member-type';
 import { createMemberId } from '@shared/types';
 import {
   checkLanguageBalance,
+  checkLanguageCommunication,
   checkSameGender,
   checkSameGenderGroup,
   checkSpouseSameGroup,
@@ -375,6 +376,47 @@ describe('constraint-checker', () => {
     it('returns null for a single helper (incomplete group)', () => {
       const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
       expect(checkHelperOnlyGroup([h1])).toBeNull();
+    });
+  });
+
+  describe('checkLanguageCommunication', () => {
+    it('returns LANGUAGE_COMMUNICATION when ENGLISH-only and JAPANESE-only are paired without BOTH', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+
+      const v = checkLanguageCommunication([en, jp]);
+      expect(v).not.toBeNull();
+      expect(v?.type).toBe(ViolationType.LANGUAGE_COMMUNICATION);
+      expect(v?.messageKey).toBe('violations.languageCommunication');
+    });
+
+    it('returns LANGUAGE_COMMUNICATION for a 3-person combined group with EN-only + 2 JP-only', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp1 = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+      const jp2 = makeMember({ name: 'Mio', language: Language.JAPANESE });
+
+      const v = checkLanguageCommunication([en, jp1, jp2]);
+      expect(v?.type).toBe(ViolationType.LANGUAGE_COMMUNICATION);
+    });
+
+    it('returns null when a BOTH member bridges ENGLISH-only and JAPANESE-only', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+      const both = makeMember({ name: 'Katsu', language: Language.BOTH });
+
+      expect(checkLanguageCommunication([en, jp, both])).toBeNull();
+      expect(checkLanguageCommunication([en, both])).toBeNull();
+      expect(checkLanguageCommunication([jp, both])).toBeNull();
+    });
+
+    it('returns null when all members share the same single language', () => {
+      const jp1 = makeMember({ name: 'JP1', language: Language.JAPANESE });
+      const jp2 = makeMember({ name: 'JP2', language: Language.JAPANESE });
+      const en1 = makeMember({ name: 'EN1', language: Language.ENGLISH });
+      const en2 = makeMember({ name: 'EN2', language: Language.ENGLISH });
+
+      expect(checkLanguageCommunication([jp1, jp2])).toBeNull();
+      expect(checkLanguageCommunication([en1, en2])).toBeNull();
     });
   });
 });

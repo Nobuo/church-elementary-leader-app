@@ -8,6 +8,7 @@ import {
   checkSameGenderGroup,
   checkSpouseSameGroupMulti,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkMonthlyDuplicate,
   checkMinInterval,
   checkHelperOnlyGroup,
@@ -125,6 +126,7 @@ export function getAssignmentCandidates(
       if (partners.length > 0) {
         const group = [m, ...partners];
         if (checkLanguageBalanceGroup(group)) warnings.push('language');
+        if (checkLanguageCommunication(group)) warnings.push('languageCommunication');
         if (checkSameGenderGroup(group)) warnings.push('sameGender');
         if (checkSpouseSameGroupMulti(group)) warnings.push('spouse');
         if (!warnings.includes('helperOnlyGroup') && checkHelperOnlyGroup(group)) {

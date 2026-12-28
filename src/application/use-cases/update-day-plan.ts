@@ -11,6 +11,7 @@ import {
   checkClassLanguageCoverage,
   checkHelperOnlyGroup,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkMinInterval,
   checkMonthlyDuplicate,
   checkSameGender,
@@ -273,6 +274,9 @@ export function updateDayPlan(
     if (groupMembers.length >= 2) {
       const langV = checkLanguageBalanceGroup(groupMembers);
       if (langV) violations.push(langV);
+
+      const commV = checkLanguageCommunication(groupMembers);
+      if (commV) violations.push(commV);
 
       if (nextSchedule.isSplitClass && groupMembers.length === 2) {
         const genderV = checkSameGender(groupMembers[0], groupMembers[1]);

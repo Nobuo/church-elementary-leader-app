@@ -43,6 +43,29 @@ export function checkLanguageBalanceGroup(members: Member[]): ConstraintViolatio
   return null;
 }
 
+/**
+ * 言語疎通制約: 英語のみメンバーと日本語のみメンバーが同組になる場合、
+ * 日英両対応（BOTH）メンバーが最低1名間に入る必要がある。
+ */
+export function checkLanguageCommunication(members: Member[]): ConstraintViolation | null {
+  if (members.length < 2) return null;
+  const hasEnglishOnly = members.some((m) => m.language === Language.ENGLISH);
+  const hasJapaneseOnly = members.some((m) => m.language === Language.JAPANESE);
+  const hasBilingual = members.some((m) => m.language === Language.BOTH);
+
+  if (hasEnglishOnly && hasJapaneseOnly && !hasBilingual) {
+    return {
+      type: ViolationType.LANGUAGE_COMMUNICATION,
+      severity: Severity.WARNING,
+      memberIds: members.map((m) => m.id),
+      message: 'Group mixes English-only and Japanese-only members without a bilingual bridge',
+      messageKey: 'violations.languageCommunication',
+      messageParams: {},
+    };
+  }
+  return null;
+}
+
 export function checkSameGenderGroup(members: Member[]): ConstraintViolation | null {
   for (const m of members) {
     if (!m.sameGenderOnly) continue;
@@ -221,6 +244,9 @@ export function checkAll(
 
   const langViolation = checkLanguageBalance(member1, member2);
   if (langViolation) violations.push(langViolation);
+
+  const commViolation = checkLanguageCommunication([member1, member2]);
+  if (commViolation) violations.push(commViolation);
 
   const genderViolation = checkSameGender(member1, member2);
   if (genderViolation) violations.push(genderViolation);

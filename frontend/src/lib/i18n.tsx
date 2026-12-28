@@ -205,6 +205,8 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
     'violations.helperOnlyGroup':
       'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
+    'violations.languageCommunication':
+      '英語のみと日本語のみの組み合わせです（日英両対応のメンバーが必要です）',
     'violations.rotationSkip':
       '{name}さんが優先割当されました（制約競合により{skipped}さんのローテーションを一周飛ばし）',
     'violations.gradeGroupMismatch':
@@ -448,6 +450,8 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
     'violations.helperOnlyGroup':
       'Group cannot consist only of helpers (at least 1 parent is required)',
+    'violations.languageCommunication':
+      'Group mixes English-only and Japanese-only members without a bilingual leader',
     'violations.rotationSkip':
       '{name} was assigned ahead of rotation (skipped {skipped} due to constraint conflict)',
     'violations.gradeGroupMismatch':
