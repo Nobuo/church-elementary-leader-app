@@ -86,6 +86,8 @@ function toScheduleDto(s: Schedule): ScheduleDto {
     splitType: s.splitType,
     eventNameJa: s.eventNameJa,
     eventNameEn: s.eventNameEn,
+    noteJa: s.noteJa,
+    noteEn: s.noteEn,
     leaderCount: s.leaderCount,
     year: s.year,
   };

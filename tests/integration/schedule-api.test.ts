@@ -350,4 +350,54 @@ describe('Schedule API', () => {
         .expect(400);
     });
   });
+
+  describe('PUT /api/schedules/:id/note', () => {
+    it('saves, updates, and clears per-date memo independently from event name', async () => {
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      const id = schedules.body[0].id;
+
+      // イベント名を設定せず通常日にメモを保存できる
+      const saved = await t.request
+        .put(`/api/schedules/${id}/note`)
+        .send({
+          noteJa: '献血サンデーでサブホールが使えない',
+          noteEn: 'Blood drive Sunday - Sub-hall unavailable',
+        })
+        .expect(200);
+      expect(saved.body.noteJa).toBe('献血サンデーでサブホールが使えない');
+      expect(saved.body.noteEn).toBe('Blood drive Sunday - Sub-hall unavailable');
+      expect(saved.body.isEvent).toBe(false);
+      expect(saved.body.eventNameJa).toBeNull();
+
+      // GET で永続化を確認
+      const list = await t.request.get(`/api/schedules?year=${testYear}&month=4`).expect(200);
+      const found = list.body.find((s: { id: string }) => s.id === id);
+      expect(found.noteJa).toBe('献血サンデーでサブホールが使えない');
+      expect(found.noteEn).toBe('Blood drive Sunday - Sub-hall unavailable');
+
+      // 空文字でクリアできる
+      const cleared = await t.request
+        .put(`/api/schedules/${id}/note`)
+        .send({ noteJa: '   ', noteEn: '' })
+        .expect(200);
+      expect(cleared.body.noteJa).toBeNull();
+      expect(cleared.body.noteEn).toBeNull();
+    });
+
+    it('returns 400 when note exceeds 300 characters', async () => {
+      const schedules = await t.request
+        .post('/api/schedules/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      const id = schedules.body[0].id;
+
+      await t.request
+        .put(`/api/schedules/${id}/note`)
+        .send({ noteJa: 'あ'.repeat(301) })
+        .expect(400);
+    });
+  });
 });

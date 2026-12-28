@@ -352,6 +352,16 @@ final class AppState {
         }
     }
 
+    func updateScheduleNote(id: String, noteJa: String?, noteEn: String?) async {
+        await runMutation { client in
+            let updated = try await client.setScheduleNote(id: id, noteJa: noteJa, noteEn: noteEn)
+            if let idx = self.schedules.firstIndex(where: { $0.id == updated.id }) {
+                self.schedules[idx] = updated
+                self.cache.save(self.schedules, forKey: self.monthKey("schedules"))
+            }
+        }
+    }
+
     func updateLeaderCount(id: String, leaderCount: Int) async {
         await runMutation { client in
             let updated = try await client.updateScheduleLeaderCount(id: id, leaderCount: leaderCount)

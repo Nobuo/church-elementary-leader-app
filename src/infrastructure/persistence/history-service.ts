@@ -59,6 +59,8 @@ interface ScheduleRow {
   is_ebt: number;
   event_name_ja: string | null;
   event_name_en: string | null;
+  note_ja?: string | null;
+  note_en?: string | null;
   leader_count: number;
 }
 
@@ -239,8 +241,8 @@ export class HistoryService {
 
         const insertSchedule = this.db.prepare(
           `INSERT INTO schedules
-            (id, date, is_excluded, year, is_event, is_split_class, split_type, is_ebt, event_name_ja, event_name_en, leader_count)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (id, date, is_excluded, year, is_event, is_split_class, split_type, is_ebt, event_name_ja, event_name_en, note_ja, note_en, leader_count)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         );
         for (const s of payload.schedules) {
           insertSchedule.run(
@@ -254,6 +256,8 @@ export class HistoryService {
             s.is_ebt ?? 0,
             s.event_name_ja ?? null,
             s.event_name_en ?? null,
+            s.note_ja ?? null,
+            s.note_en ?? null,
             s.leader_count ?? 3,
           );
         }

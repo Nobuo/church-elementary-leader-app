@@ -447,6 +447,10 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                 (lang === 'ja' ? schedule?.eventNameEn : schedule?.eventNameJa) ||
                 t('eventDay')
               : null;
+            const noteText =
+              (lang === 'ja' ? schedule?.noteJa : schedule?.noteEn)?.trim() ||
+              (lang === 'ja' ? schedule?.noteEn : schedule?.noteJa)?.trim() ||
+              null;
 
             const assignedOnDate = Array.from(
               new Set(groups.flatMap((g) => g.members.map((m) => m.id))),
@@ -480,6 +484,12 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
                     </Button>
                   )}
                 </div>
+
+                {noteText && (
+                  <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 whitespace-pre-wrap">
+                    📝 {noteText}
+                  </div>
+                )}
 
                 <div className="divide-y divide-dashed divide-slate-200">
                   {groups.map((g) => {

@@ -207,3 +207,51 @@ test('header shows calendar year/month and navigates months naturally across Dec
   await expect(page.locator('#btn-next-month')).toBeDisabled();
   await expect(page.locator('#btn-prev-month')).toBeEnabled();
 });
+
+test('E2.x saves per-date schedule memo independently of event name and shows it in UI and LINE export', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.click('[data-page="schedules"]');
+  await page.selectOption('#fiscal-year', '2026');
+  await page.selectOption('#month-select', '1');
+  await page.click('#btn-generate-schedule');
+  await expect(page.locator('.schedule-card')).toHaveCount(5, { timeout: 5000 });
+
+  // 最後の日曜日（1/31）の詳細ダイアログでイベントをONにせずメモだけ登録する
+  const lastCard = page.locator('.schedule-card').last();
+  await lastCard.getByRole('button', { name: '詳細' }).click();
+  await expect(page.locator('#schedule-detail-dialog')).toBeVisible();
+  await expect(page.locator('#detail-event-ja')).toHaveCount(0);
+
+  await page.fill('#detail-note-ja', '献血サンデーでサブホールが使えない');
+  await page.fill('#detail-note-en', 'Blood Donation Sunday – the sub hall will not be available.');
+  await page.click('#btn-save-schedule-detail');
+  await page
+    .locator('#schedule-detail-dialog')
+    .getByRole('button', { name: '閉じる' })
+    .first()
+    .click();
+
+  await expect(lastCard.locator('.schedule-note')).toContainText(
+    '献血サンデーでサブホールが使えない',
+  );
+  await expect(lastCard).not.toHaveClass(/event-day/);
+
+  // 割り当て生成後、LINE用コピー出力に英語・日本語両方のメモが含まれることを確認
+  await page.click('[data-page="assignments"]');
+  await page.click('#btn-generate-assignments');
+  await expect(page.locator('.assignment-day').first()).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.assignment-day').last()).toContainText(
+    '献血サンデーでサブホールが使えない',
+  );
+
+  await page.click('#btn-export-line');
+  await expect(page.locator('#line-dialog')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#line-text')).toHaveValue(
+    /📝 Note: Blood Donation Sunday – the sub hall will not be available\./,
+  );
+  await expect(page.locator('#line-text')).toHaveValue(
+    /📝 献血サンデーでサブホールが使えない/,
+  );
+});

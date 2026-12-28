@@ -120,6 +120,13 @@ export const api = {
       body: JSON.stringify({ eventNameJa, eventNameEn }),
     });
   },
+  setScheduleNote(id: string, noteJa: string, noteEn: string) {
+    return requestJson<ScheduleDto>(`/api/schedules/${encodeURIComponent(id)}/note`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ noteJa, noteEn }),
+    });
+  },
   setSplitType(id: string, splitType: SplitType) {
     return requestJson<ScheduleDto>(`/api/schedules/${encodeURIComponent(id)}/split-type`, {
       method: 'POST',

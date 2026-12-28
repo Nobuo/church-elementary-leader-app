@@ -72,6 +72,8 @@ export interface ScheduleDto {
   splitType: SplitType | null;
   eventNameJa: string | null;
   eventNameEn: string | null;
+  noteJa: string | null;
+  noteEn: string | null;
   leaderCount: LeaderCount;
   year: number;
 }

@@ -517,6 +517,13 @@ public final class MCPClient: @unchecked Sendable {
         return try await callTool(name: "set_schedule_event_name", arguments: args)
     }
 
+    public func setScheduleNote(id: String, noteJa: String?, noteEn: String?) async throws -> ScheduleDTO {
+        var args: [String: Any] = ["id": id]
+        args["noteJa"] = noteJa ?? NSNull()
+        args["noteEn"] = noteEn ?? NSNull()
+        return try await callTool(name: "set_schedule_note", arguments: args)
+    }
+
     public func updateScheduleLeaderCount(id: String, leaderCount: Int) async throws -> ScheduleDTO {
         try await callTool(
             name: "update_schedule_leader_count",

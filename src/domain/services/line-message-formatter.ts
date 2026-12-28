@@ -234,6 +234,24 @@ function formatSingleLangBody(
         }
       }
 
+      // 日付メモ（イベント名とは別に管理・表示）
+      const primaryNote = (lang === 'ja' ? schedule.noteJa : schedule.noteEn)?.trim();
+      const fallbackNote = (lang === 'ja' ? schedule.noteEn : schedule.noteJa)?.trim();
+      const noteText = primaryNote || fallbackNote;
+      if (noteText) {
+        const noteLines = noteText
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+        if (noteLines.length > 0) {
+          const prefix = lang === 'ja' ? '  📝 ' : '  📝 Note: ';
+          lines.push(`${prefix}${noteLines[0]}`);
+          for (const extra of noteLines.slice(1)) {
+            lines.push(`    ${extra}`);
+          }
+        }
+      }
+
       lines.push('');
     }
   }

@@ -10,6 +10,7 @@ import {
   updateSplitType,
   updateLeaderCount,
   setEventName,
+  setScheduleNote,
   listSchedules,
   listFiscalYearSchedules,
 } from '@application/use-cases/generate-monthly-schedule';
@@ -132,6 +133,20 @@ export function createScheduleController(scheduleRepo: ScheduleRepository): Rout
     const normalizedEn = typeof nameEn === 'string' && nameEn.trim() !== '' ? nameEn.trim() : null;
 
     const result = setEventName(String(req.params.id), normalizedJa, normalizedEn, scheduleRepo);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json(result.value);
+  });
+
+  router.put('/:id/note', (req: Request, res: Response) => {
+    const rawJa = req.body.noteJa !== undefined ? req.body.noteJa : req.body.note;
+    const rawEn = req.body.noteEn;
+    const normalizedJa = typeof rawJa === 'string' && rawJa.trim() !== '' ? rawJa.trim() : null;
+    const normalizedEn = typeof rawEn === 'string' && rawEn.trim() !== '' ? rawEn.trim() : null;
+
+    const result = setScheduleNote(String(req.params.id), normalizedJa, normalizedEn, scheduleRepo);
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;

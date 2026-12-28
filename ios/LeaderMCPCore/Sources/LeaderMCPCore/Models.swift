@@ -77,6 +77,8 @@ public struct ScheduleDTO: Codable, Identifiable, Equatable, Sendable {
     public let splitType: String?
     public let eventNameJa: String?
     public let eventNameEn: String?
+    public let noteJa: String?
+    public let noteEn: String?
     public let leaderCount: Int
     public let year: Int
 
@@ -90,6 +92,8 @@ public struct ScheduleDTO: Codable, Identifiable, Equatable, Sendable {
         splitType: String? = nil,
         eventNameJa: String? = nil,
         eventNameEn: String? = nil,
+        noteJa: String? = nil,
+        noteEn: String? = nil,
         leaderCount: Int = 2,
         year: Int = 2026
     ) {
@@ -102,8 +106,18 @@ public struct ScheduleDTO: Codable, Identifiable, Equatable, Sendable {
         self.splitType = splitType
         self.eventNameJa = eventNameJa
         self.eventNameEn = eventNameEn
+        self.noteJa = noteJa
+        self.noteEn = noteEn
         self.leaderCount = leaderCount
         self.year = year
+    }
+
+    public func localizedNote(isJapanese: Bool) -> String? {
+        let primary = (isJapanese ? noteJa : noteEn)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = (isJapanese ? noteEn : noteJa)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let primary, !primary.isEmpty { return primary }
+        if let fallback, !fallback.isEmpty { return fallback }
+        return nil
     }
 }
 

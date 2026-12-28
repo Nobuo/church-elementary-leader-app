@@ -15,6 +15,8 @@ export interface ScheduleProps {
   readonly splitType: SplitType | null;
   readonly eventNameJa: string | null;
   readonly eventNameEn: string | null;
+  readonly noteJa?: string | null;
+  readonly noteEn?: string | null;
   readonly leaderCount?: LeaderCount;
   readonly year: number; // 年度
 }
@@ -29,6 +31,8 @@ export class Schedule {
   readonly splitType: SplitType | null;
   readonly eventNameJa: string | null;
   readonly eventNameEn: string | null;
+  readonly noteJa: string | null;
+  readonly noteEn: string | null;
   readonly leaderCount: LeaderCount;
   readonly year: number;
 
@@ -42,6 +46,8 @@ export class Schedule {
     this.splitType = props.splitType;
     this.eventNameJa = props.eventNameJa;
     this.eventNameEn = props.eventNameEn;
+    this.noteJa = props.noteJa ?? null;
+    this.noteEn = props.noteEn ?? null;
     this.leaderCount = props.leaderCount ?? 3;
     this.year = props.year;
   }
@@ -67,6 +73,8 @@ export class Schedule {
         splitType: null,
         eventNameJa: null,
         eventNameEn: null,
+        noteJa: null,
+        noteEn: null,
         leaderCount: 3,
         year: getFiscalYear(d),
       }),
@@ -124,6 +132,14 @@ export class Schedule {
       ...this,
       eventNameJa: nameJa,
       eventNameEn: nameEn,
+    });
+  }
+
+  setNote(noteJa: string | null, noteEn: string | null): Schedule {
+    return new Schedule({
+      ...this,
+      noteJa,
+      noteEn,
     });
   }
 
