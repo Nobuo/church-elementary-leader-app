@@ -6,10 +6,14 @@ import LeaderMCPCore
 @Observable
 final class AppState {
     private static let endpointKey = "mcp_endpoint_url"
+    private static let fallbackEndpointKey = "mcp_fallback_endpoint_url"
     private static let languageKey = "app_language"
 
     var endpointURLString: String {
         didSet { UserDefaults.standard.set(endpointURLString, forKey: Self.endpointKey) }
+    }
+    var fallbackEndpointURLString: String {
+        didSet { UserDefaults.standard.set(fallbackEndpointURLString, forKey: Self.fallbackEndpointKey) }
     }
     var authToken: String {
         didSet { KeychainStore.saveToken(authToken) }
@@ -46,7 +50,8 @@ final class AppState {
         let cal = Calendar.current
         self.selectedYear = cal.component(.year, from: now)
         self.selectedMonth = cal.component(.month, from: now)
-        self.endpointURLString = UserDefaults.standard.string(forKey: Self.endpointKey) ?? "http://192.168.1.10:3000/mcp"
+        self.endpointURLString = UserDefaults.standard.string(forKey: Self.endpointKey) ?? "http://192.168.1.10:3456/mcp"
+        self.fallbackEndpointURLString = UserDefaults.standard.string(forKey: Self.fallbackEndpointKey) ?? ""
         self.authToken = KeychainStore.loadToken()
         self.language = UserDefaults.standard.string(forKey: Self.languageKey) ?? "ja"
         WatchSessionManager.shared.activate()
@@ -60,8 +65,36 @@ final class AppState {
         selectedMonth >= 4 ? selectedYear : selectedYear - 1
     }
 
+    var configuredEndpointsDescription: String {
+        let primary = (try? MCPClient.normalizeEndpointURL(from: endpointURLString).absoluteString)
+            ?? endpointURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedFallback = fallbackEndpointURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedFallback.isEmpty else { return primary }
+        let fallback = (try? MCPClient.normalizeEndpointURL(from: trimmedFallback).absoluteString)
+            ?? trimmedFallback
+        if fallback == primary { return primary }
+        return "\(primary) / \(fallback)"
+    }
+
     func makeClient() throws -> MCPClient {
         try MCPClient(endpointString: endpointURLString, authToken: authToken)
+    }
+
+    func performClientCall<T>(_ operation: (MCPClient) async throws -> T) async throws -> T {
+        try await MCPClient.executeWithFallback(
+            primaryURLString: endpointURLString,
+            fallbackURLString: fallbackEndpointURLString,
+            authToken: authToken,
+            operation: operation
+        )
+    }
+
+    func formatErrorMessage(_ error: Error) -> String {
+        MCPClientError.userFacingMessage(
+            for: error,
+            endpoint: configuredEndpointsDescription,
+            isJapanese: isJapanese
+        )
     }
 
     func shiftMonth(by delta: Int) {
@@ -169,15 +202,17 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            let initRes = try await client.initialize()
-            let tools = try await client.listTools()
+            let (initRes, tools, connectedURL) = try await performClientCall { client in
+                let initRes = try await client.initialize()
+                let tools = try await client.listTools()
+                return (initRes, tools, client.endpointURL.absoluteString)
+            }
             connectionStatusMessage = isJapanese
-                ? "接続成功: \(initRes.serverInfo.name) v\(initRes.serverInfo.version)（ツール \(tools.count)件）"
-                : "Connected: \(initRes.serverInfo.name) v\(initRes.serverInfo.version) (\(tools.count) tools)"
+                ? "接続成功: \(initRes.serverInfo.name) v\(initRes.serverInfo.version)（ツール \(tools.count)件 / \(connectedURL)）"
+                : "Connected: \(initRes.serverInfo.name) v\(initRes.serverInfo.version) (\(tools.count) tools / \(connectedURL))"
             isOfflineFallback = false
         } catch {
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -189,14 +224,15 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            let fetched = try await client.listMembers(activeOnly: activeOnly)
+            let fetched = try await performClientCall { client in
+                try await client.listMembers(activeOnly: activeOnly)
+            }
             members = fetched
             cache.save(fetched, forKey: "members_all")
             isOfflineFallback = false
         } catch {
             isOfflineFallback = true
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -206,15 +242,16 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            let fetched = try await client.listSchedules(year: selectedYear, month: selectedMonth)
+            let fetched = try await performClientCall { client in
+                try await client.listSchedules(year: selectedYear, month: selectedMonth)
+            }
             schedules = fetched
             cache.save(fetched, forKey: monthKey("schedules"))
             isOfflineFallback = false
             syncToWatch()
         } catch {
             isOfflineFallback = true
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -224,12 +261,12 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            async let schedTask = client.listSchedules(year: selectedYear, month: selectedMonth)
-            async let assignTask = client.listAssignments(year: selectedYear, month: selectedMonth)
-            async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
-
-            let (fetchedSchedules, fetchedAssignments, fetchedCounts) = try await (schedTask, assignTask, countsTask)
+            let (fetchedSchedules, fetchedAssignments, fetchedCounts) = try await performClientCall { client in
+                async let schedTask = client.listSchedules(year: selectedYear, month: selectedMonth)
+                async let assignTask = client.listAssignments(year: selectedYear, month: selectedMonth)
+                async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
+                return try await (schedTask, assignTask, countsTask)
+            }
             schedules = fetchedSchedules
             assignments = fetchedAssignments
             violations = []
@@ -242,7 +279,7 @@ final class AppState {
             syncToWatch()
         } catch {
             isOfflineFallback = true
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -252,13 +289,14 @@ final class AppState {
         lang: LineExportLang = .both,
         range: LineExportRange = .oneMonth
     ) async throws -> LineMessageResponseDTO {
-        let client = try makeClient()
-        let result = try await client.exportLineMessageResult(
-            year: year,
-            month: month,
-            lang: lang,
-            range: range
-        )
+        let result = try await performClientCall { client in
+            try await client.exportLineMessageResult(
+                year: year,
+                month: month,
+                lang: lang,
+                range: range
+            )
+        }
         lineMessage = result.text
         lineMessageResult = result
         return result
@@ -280,7 +318,7 @@ final class AppState {
                 range: range
             )
         } catch {
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -463,11 +501,12 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            historyEntries = try await client.listHistory(limit: limit)
+            historyEntries = try await performClientCall { client in
+                try await client.listHistory(limit: limit)
+            }
             isOfflineFallback = false
         } catch {
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 
@@ -477,16 +516,17 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            let res = try await client.restoreHistory(id: id)
-            // 復元後の最新データをすべてのタブに反映
-            async let membersTask = client.listMembers(activeOnly: false)
-            async let schedulesTask = client.listSchedules(year: selectedYear, month: selectedMonth)
-            async let assignmentsTask = client.listAssignments(year: selectedYear, month: selectedMonth)
-            async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
-            async let historyTask = client.listHistory(limit: 50)
-
-            let (m, s, a, c, h) = try await (membersTask, schedulesTask, assignmentsTask, countsTask, historyTask)
+            let (res, m, s, a, c, h) = try await performClientCall { client in
+                let res = try await client.restoreHistory(id: id)
+                // 復元後の最新データをすべてのタブに反映
+                async let membersTask = client.listMembers(activeOnly: false)
+                async let schedulesTask = client.listSchedules(year: selectedYear, month: selectedMonth)
+                async let assignmentsTask = client.listAssignments(year: selectedYear, month: selectedMonth)
+                async let countsTask = client.getAssignmentCounts(fiscalYear: currentFiscalYear)
+                async let historyTask = client.listHistory(limit: 50)
+                let (m, s, a, c, h) = try await (membersTask, schedulesTask, assignmentsTask, countsTask, historyTask)
+                return (res, m, s, a, c, h)
+            }
             members = m
             schedules = s
             assignments = a
@@ -502,7 +542,7 @@ final class AppState {
             syncToWatch()
             return res
         } catch {
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
             return nil
         }
     }
@@ -513,12 +553,13 @@ final class AppState {
         defer { isLoading = false }
 
         do {
-            let client = try makeClient()
-            try await action(client)
+            try await performClientCall { client in
+                try await action(client)
+            }
             isOfflineFallback = false
             syncToWatch()
         } catch {
-            lastError = error.localizedDescription
+            lastError = formatErrorMessage(error)
         }
     }
 }

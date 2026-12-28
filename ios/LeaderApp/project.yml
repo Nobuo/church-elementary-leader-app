@@ -21,6 +21,10 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: LeaderApp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: 同じWi-FiまたはTailscale上のMacサーバーとリーダー担当データを同期するために使用します。
     dependencies:
       - package: LeaderMCPCore
       - target: LeaderWatchApp

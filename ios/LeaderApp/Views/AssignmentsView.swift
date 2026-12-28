@@ -310,8 +310,8 @@ private struct CandidatePickerSheet: View {
     }
 
     private func loadCandidates() async {
+        errorMessage = nil
         do {
-            let client = try state.makeClient()
             let sameDayIds = state.assignments
                 .filter { $0.date == target.assignment.date }
                 .flatMap { $0.members.map(\.id) }
@@ -319,15 +319,20 @@ private struct CandidatePickerSheet: View {
                 .map(\.id)
                 .filter { $0 != target.replacingMember?.id }
             let role = target.assignment.gradeGroup == "MIXED" ? "" : target.assignment.gradeGroup
-            candidates = try await client.listAssignmentCandidates(
-                date: target.assignment.date,
-                excludeIds: sameDayIds,
-                partnerIds: partnerIds,
-                role: role,
-                includeNonRecommended: includeNonRecommended
-            )
+            candidates = try await state.performClientCall { client in
+                try await client.listAssignmentCandidates(
+                    date: target.assignment.date,
+                    excludeIds: sameDayIds,
+                    partnerIds: partnerIds,
+                    role: role,
+                    includeNonRecommended: includeNonRecommended
+                )
+            }
         } catch {
-            errorMessage = error.localizedDescription
+            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                return
+            }
+            errorMessage = state.formatErrorMessage(error)
         }
     }
 
@@ -362,6 +367,8 @@ struct LineMessageSheet: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var copied = false
+    @State private var reloadTrigger = 0
+    @State private var activeRequestID = UUID()
 
     init(initialYear: Int, initialMonth: Int) {
         _startYear = State(initialValue: initialYear)
@@ -379,8 +386,12 @@ struct LineMessageSheet: View {
         draftText != generatedText
     }
 
+    private var hasTextToShare: Bool {
+        !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var loadTaskId: String {
-        "\(startYear)-\(startMonth)-\(range.rawValue)-\(exportLang.rawValue)"
+        "\(startYear)-\(startMonth)-\(range.rawValue)-\(exportLang.rawValue)-\(reloadTrigger)"
     }
 
     var body: some View {
@@ -458,31 +469,104 @@ struct LineMessageSheet: View {
                     }
                 }
 
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
                 ZStack {
-                    TextEditor(text: $draftText)
-                        .font(.system(.footnote, design: .monospaced))
-                        .scrollContentBackground(.hidden)
-                        .padding(8)
+                    if let errorMessage, !isLoading {
+                        ScrollView {
+                            VStack(spacing: 14) {
+                                Image(systemName: "wifi.exclamationmark")
+                                    .font(.system(size: 32))
+                                    .foregroundStyle(.red)
+
+                                Text(
+                                    state.isJapanese
+                                        ? "LINE用テキストを取得できませんでした"
+                                        : "Failed to Load LINE Message"
+                                )
+                                .font(.headline)
+                                .multilineTextAlignment(.center)
+
+                                Text(errorMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                                Button {
+                                    reloadTrigger += 1
+                                } label: {
+                                    Label(
+                                        state.isJapanese ? "再試行" : "Retry",
+                                        systemImage: "arrow.clockwise"
+                                    )
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                            .padding(16)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.red.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(.red.opacity(0.3), lineWidth: 1)
+                        )
+                    } else if !isLoading && !hasTextToShare {
+                        VStack(spacing: 12) {
+                            Image(systemName: "doc.text")
+                                .font(.system(size: 28))
+                                .foregroundStyle(.secondary)
+                            Text(
+                                resultMeta?.localizedRangeSummary(isJapanese: state.isJapanese)
+                                    ?? (state.isJapanese
+                                        ? "表示できるテキストがありません"
+                                        : "No text available to display")
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            Button {
+                                reloadTrigger += 1
+                            } label: {
+                                Label(
+                                    state.isJapanese ? "再読み込み" : "Reload",
+                                    systemImage: "arrow.clockwise"
+                                )
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.secondary.opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12)
                                 .strokeBorder(.secondary.opacity(0.2), lineWidth: 1)
                         )
-                        .disabled(isLoading)
+                    } else {
+                        TextEditor(text: $draftText)
+                            .font(.system(.footnote, design: .monospaced))
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                            .background(.secondary.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(.secondary.opacity(0.2), lineWidth: 1)
+                            )
+                            .disabled(isLoading)
+                    }
 
                     if isLoading {
-                        ProgressView()
-                            .padding(12)
-                            .background(.ultraThinMaterial)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        VStack(spacing: 8) {
+                            ProgressView()
+                            Text(state.isJapanese ? "サーバーから取得中..." : "Loading from server...")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(.ultraThinMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
 
@@ -504,14 +588,14 @@ struct LineMessageSheet: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isLoading || draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isLoading || !hasTextToShare)
 
                     ShareLink(item: draftText) {
                         Label(state.isJapanese ? "共有" : "Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .disabled(isLoading || draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isLoading || !hasTextToShare)
                 }
             }
             .padding()
@@ -521,6 +605,15 @@ struct LineMessageSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(state.isJapanese ? "閉じる" : "Close") { dismiss() }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        reloadTrigger += 1
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel(state.isJapanese ? "再試行" : "Retry")
+                    .disabled(isLoading)
+                }
             }
             .task(id: loadTaskId) {
                 await reloadLineText()
@@ -529,10 +622,11 @@ struct LineMessageSheet: View {
     }
 
     private func reloadLineText() async {
+        let requestID = UUID()
+        activeRequestID = requestID
         isLoading = true
         errorMessage = nil
         copied = false
-        defer { isLoading = false }
 
         do {
             let res = try await state.fetchLineMessage(
@@ -541,15 +635,19 @@ struct LineMessageSheet: View {
                 lang: exportLang,
                 range: range
             )
+            guard activeRequestID == requestID, !Task.isCancelled else { return }
             generatedText = res.text
             draftText = res.text
             resultMeta = res
+            isLoading = false
         } catch {
+            guard activeRequestID == requestID else { return }
             if Task.isCancelled { return }
-            errorMessage = error.localizedDescription
+            errorMessage = state.formatErrorMessage(error)
             generatedText = ""
             draftText = ""
             resultMeta = nil
+            isLoading = false
         }
     }
 }
