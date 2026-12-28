@@ -165,6 +165,59 @@ export interface HistoryEntryDto {
   };
 }
 
+export interface HistoryAssignmentDiff {
+  type: 'added' | 'removed' | 'changed';
+  date: string;
+  groupNumber: number;
+  isSplitClass: boolean;
+  splitType: SplitType | null;
+  beforeMembers: string[];
+  afterMembers: string[];
+  addedMembers: string[];
+  removedMembers: string[];
+}
+
+export interface HistoryFieldChange {
+  field: string;
+  before: string | number | boolean | null;
+  after: string | number | boolean | null;
+}
+
+export interface HistoryScheduleDiff {
+  type: 'added' | 'removed' | 'changed';
+  date: string;
+  changes: HistoryFieldChange[];
+}
+
+export interface HistoryMemberDiff {
+  type: 'added' | 'removed' | 'changed';
+  memberId: string;
+  memberName: string;
+  changes: HistoryFieldChange[];
+}
+
+export interface HistoryUnavailabilityDiff {
+  type: 'added' | 'removed' | 'changed';
+  memberId: string;
+  memberName: string;
+  before: { startDate: string; endDate: string; reason: string } | null;
+  after: { startDate: string; endDate: string; reason: string } | null;
+}
+
+export interface HistoryDiff {
+  assignments: HistoryAssignmentDiff[];
+  schedules: HistoryScheduleDiff[];
+  members: HistoryMemberDiff[];
+  unavailabilities: HistoryUnavailabilityDiff[];
+  totalChanges: number;
+}
+
+export interface HistoryDetailDto extends HistoryEntryDto {
+  comparedTo: 'next_snapshot' | 'current';
+  nextSnapshotId: number | null;
+  diff: HistoryDiff;
+}
+
 export interface RestoreSnapshotResult {
   restoredId: number;
   backupId: number;

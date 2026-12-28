@@ -5,6 +5,7 @@ import type {
   AssignmentDto,
   GenerateAssignmentsResult,
   GenerateFiscalYearScheduleDto,
+  HistoryDetailDto,
   HistoryEntryDto,
   LeaderCount,
   LineExportLang,
@@ -238,6 +239,9 @@ export const api = {
   // History
   listHistory(limit = 50) {
     return requestJson<{ entries: HistoryEntryDto[] }>(`/api/history?limit=${limit}`);
+  },
+  getHistoryDetail(id: number) {
+    return requestJson<HistoryDetailDto>(`/api/history/${id}`);
   },
   restoreHistory(id: number) {
     return requestJson<RestoreSnapshotResult>(`/api/history/${id}/restore`, {
