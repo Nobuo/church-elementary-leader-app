@@ -192,7 +192,7 @@ const MESSAGES = {
     'violations.sameGender': '{name}は同性ペアが必要です',
     'violations.monthlyDuplicate': '当月に既に割り当てられています',
     'violations.spouseSameGroup': '{name1}と{name2}は配偶者で同じグループです',
-    'violations.minInterval': '2週間以内に割り当てがあります',
+    'violations.minInterval': '担当間隔が3週間未満です（間に2週空ける必要があります）',
     'violations.excessiveCount': '{name}: {count}回（目安 ~{expected}回、{direction}）',
     'violations.notEnoughMembers': '{date}のメンバーが不足: 高学年{upper}名、低学年{lower}名',
     'violations.notEnoughMembersCombined': '{date}の合同日メンバーが不足（{count}名のみ）',
@@ -449,7 +449,8 @@ const MESSAGES = {
     'violations.sameGender': '{name} requires same-gender pairing',
     'violations.monthlyDuplicate': 'Member is already assigned this month',
     'violations.spouseSameGroup': 'Spouses {name1} and {name2} are in the same group',
-    'violations.minInterval': 'Member was assigned within the last 2 weeks',
+    'violations.minInterval':
+      'Less than 3 weeks between assignments (at least 2 weeks off required)',
     'violations.excessiveCount': '{name}: {count} assignments (expected ~{expected}, {direction})',
     'violations.notEnoughMembers': 'Not enough members for {date}: {upper} upper, {lower} lower',
     'violations.notEnoughMembersCombined':

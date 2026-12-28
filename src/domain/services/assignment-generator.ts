@@ -483,7 +483,7 @@ function scorePair(
     }
   }
 
-  // 最小間隔（2週間）のチェック
+  // 最小間隔（3週間＝間2週空き）のチェック
   const allExisting = [...context.existingAssignments, ...monthAssignments];
   for (const m of [member1, member2]) {
     const intervalViolation = checkMinInterval(
@@ -570,7 +570,7 @@ function scoreCombinedGroup(
     violations.push(spouseViolation);
   }
 
-  // 最小間隔（2週間）のチェック
+  // 最小間隔（3週間＝間2週空き）のチェック
   const allExisting = [...context.existingAssignments, ...monthAssignments];
   for (const m of members) {
     const intervalViolation = checkMinInterval(

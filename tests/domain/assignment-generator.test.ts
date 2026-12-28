@@ -1538,8 +1538,8 @@ describe('generateAssignments', () => {
     });
   });
 
-  describe('minimum interval constraint (2-week gap)', () => {
-    it('penalizes and generates violations when assigned within 2 weeks', () => {
+  describe('minimum interval constraint (3-week interval / 2 weeks off)', () => {
+    it('penalizes and generates violations when assigned 1 week or 2 weeks apart (less than 3 weeks)', () => {
       const members = [
         makeMember('M1', { language: Language.JAPANESE }),
         makeMember('M2', { language: Language.ENGLISH }),
@@ -1547,39 +1547,44 @@ describe('generateAssignments', () => {
         makeMember('M4', { language: Language.BOTH }),
       ];
 
-      const prevSchedule = makeSchedule('2026-04-05');
-      const targetSchedule = makeSchedule('2026-04-12'); // 1週間後
+      const prevSchedule = makeSchedule('2027-01-10');
+      const oneWeekLater = makeSchedule('2027-01-17'); // 1週間後 (7日差: NG)
+      const twoWeeksLater = makeSchedule('2027-01-24'); // 2週間後 (14日差: NG)
 
-      // M1, M2, M3 が前週アサインされている
+      // M1, M2, M3 が 1/10 にアサインされている
       const prevAssignment = Assignment.create(prevSchedule.id, 1, [
         members[0].id,
         members[1].id,
         members[2].id,
       ]);
 
-      const counts = new Map<MemberId, number>();
-      members.forEach((m) => counts.set(m.id, 0));
+      for (const targetSchedule of [oneWeekLater, twoWeeksLater]) {
+        const counts = new Map<MemberId, number>();
+        members.forEach((m) => counts.set(m.id, 0));
 
-      const { assignments, violations } = generateAssignments(
-        [targetSchedule],
-        members,
-        [prevAssignment],
-        counts,
-        [prevSchedule, targetSchedule],
-      );
+        const { assignments, violations } = generateAssignments(
+          [targetSchedule],
+          members,
+          [prevAssignment],
+          counts,
+          [prevSchedule, targetSchedule],
+        );
 
-      expect(assignments.length).toBe(1);
-      const targetAssignedIds = assignments[0].memberIds;
+        expect(assignments.length).toBe(1);
+        const targetAssignedIds = assignments[0].memberIds;
 
-      // 唯一前週アサインされていない M4 が選ばれているべき
-      expect(targetAssignedIds.includes(members[3].id)).toBe(true);
+        // 唯一 1/10 にアサインされていない M4 が優先的に選ばれるべき
+        expect(targetAssignedIds.includes(members[3].id)).toBe(true);
 
-      // 他の2名は前週から連続（1週間しか空いていない）でアサインされるため、違反警告があるはず
-      const minIntervalViolations = violations.filter((v) => v.type === ViolationType.MIN_INTERVAL);
-      expect(minIntervalViolations.length).toBeGreaterThan(0);
+        // 他の2名は3週間未満（間2週未満）での再割当になるため MIN_INTERVAL 警告が出る
+        const minIntervalViolations = violations.filter(
+          (v) => v.type === ViolationType.MIN_INTERVAL,
+        );
+        expect(minIntervalViolations.length).toBeGreaterThan(0);
+      }
     });
 
-    it('does not penalize if the assignment is exactly 2 weeks apart', () => {
+    it('does not penalize if the assignment is 3 weeks (21 days) apart (e.g. 1/10 -> 1/31)', () => {
       const members = [
         makeMember('M1', { language: Language.JAPANESE }),
         makeMember('M2', { language: Language.ENGLISH }),
@@ -1587,8 +1592,8 @@ describe('generateAssignments', () => {
         makeMember('M4', { language: Language.BOTH }),
       ];
 
-      const prevSchedule = makeSchedule('2026-04-05');
-      const targetSchedule = makeSchedule('2026-04-19'); // 2週間後 (14日後)
+      const prevSchedule = makeSchedule('2027-01-10');
+      const targetSchedule = makeSchedule('2027-01-31'); // 3週間後 (21日差: 間2週空きでOK)
 
       const prevAssignment = Assignment.create(prevSchedule.id, 1, [
         members[0].id,
@@ -1608,7 +1613,7 @@ describe('generateAssignments', () => {
       );
 
       expect(assignments.length).toBe(1);
-      // 2週間空いているため、間隔制約違反（MIN_INTERVAL）は発生しないはず
+      // 間に2週（1/17・1/24）空いているため MIN_INTERVAL は発生しない
       const minIntervalViolations = violations.filter((v) => v.type === ViolationType.MIN_INTERVAL);
       expect(minIntervalViolations.length).toBe(0);
     });

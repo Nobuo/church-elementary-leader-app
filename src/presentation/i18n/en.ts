@@ -97,7 +97,7 @@ export const en = {
     sameGender: '{name} requires same-gender pairing',
     monthlyDuplicate: 'Member is already assigned this month',
     spouseSameGroup: 'Spouses {name1} and {name2} are in the same group',
-    minInterval: 'Member was assigned within the last 2 weeks',
+    minInterval: 'Less than 3 weeks between assignments (at least 2 weeks off required)',
     excessiveCount: '{name}: {count} assignments (expected ~{expected}, {direction})',
     notEnoughMembers: 'Not enough members for {date}: {upper} upper, {lower} lower',
     notEnoughMembersCombined: 'Not enough members for combined day {date} ({count} available)',

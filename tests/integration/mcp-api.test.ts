@@ -626,5 +626,69 @@ describe('MCP API (/mcp)', () => {
       expect(helper2Candidate?.recommended).toBe(false);
       expect(helper2Candidate?.warnings).toContain('languageCommunication');
     });
+
+    it('enforces 3-week minimum interval (2 weeks off) in update_day_plan dryRun and candidate picker', async () => {
+      const members = await seedStandardMembers(t.request);
+      const m1 = members[0];
+      const m2 = members[1];
+      const m3 = members[2];
+
+      // 2027年1月スケジュール生成 (1/3, 1/10, 1/17, 1/24, 1/31)
+      await callTool('generate_monthly_schedule', { year: 2027, month: 1 });
+
+      // 2027-01-10 に m1, m2, m3 を割り当て
+      const jan10 = await callTool('update_day_plan', {
+        date: '2027-01-10',
+        mode: 'combined',
+        groups: [{ groupNumber: 1, memberIds: [m1.id, m2.id, m3.id] }],
+        dryRun: false,
+      });
+      expect(jan10.isError).toBe(false);
+
+      // 2027-01-24（14日差: 1週空き）は MIN_INTERVAL 警告が出る
+      const jan24Dry = await callTool('update_day_plan', {
+        date: '2027-01-24',
+        mode: 'combined',
+        groups: [{ groupNumber: 1, memberIds: [m1.id, members[3].id, members[4].id] }],
+        dryRun: true,
+      });
+      const jan24Viols = (jan24Dry.structuredContent as { violations: Array<{ type: string }> })
+        .violations;
+      expect(jan24Viols.some((v) => v.type === 'MIN_INTERVAL')).toBe(true);
+
+      // 候補一覧でも 1/24 の m1 には minInterval 警告が付く
+      const jan24Cands = await callTool('list_assignment_candidates', {
+        date: '2027-01-24',
+        includeNonRecommended: true,
+      });
+      const m1Jan24 = (
+        jan24Cands.structuredContent as {
+          candidates: Array<{ id: string; warnings: string[] }>;
+        }
+      ).candidates.find((c) => c.id === m1.id);
+      expect(m1Jan24?.warnings).toContain('minInterval');
+
+      // 2027-01-31（21日差: 2週空き）は MIN_INTERVAL 警告が出ない
+      const jan31Dry = await callTool('update_day_plan', {
+        date: '2027-01-31',
+        mode: 'combined',
+        groups: [{ groupNumber: 1, memberIds: [m1.id, members[3].id, members[4].id] }],
+        dryRun: true,
+      });
+      const jan31Viols = (jan31Dry.structuredContent as { violations: Array<{ type: string }> })
+        .violations;
+      expect(jan31Viols.some((v) => v.type === 'MIN_INTERVAL')).toBe(false);
+
+      const jan31Cands = await callTool('list_assignment_candidates', {
+        date: '2027-01-31',
+        includeNonRecommended: true,
+      });
+      const m1Jan31 = (
+        jan31Cands.structuredContent as {
+          candidates: Array<{ id: string; warnings: string[] }>;
+        }
+      ).candidates.find((c) => c.id === m1.id);
+      expect(m1Jan31?.warnings).not.toContain('minInterval');
+    });
   });
 });
