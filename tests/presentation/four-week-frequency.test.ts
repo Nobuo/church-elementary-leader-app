@@ -28,7 +28,7 @@ function makeAssignment(
 }
 
 describe('analyzeFourWeekRepeats', () => {
-  it('flags members assigned twice within the same month (<= 21 days apart)', () => {
+  it('flags only the later date when assigned twice within the same month (does not show future date on earlier day)', () => {
     const currentMonth = [
       makeAssignment('2026-04-05', [
         { id: 'm1', name: '田中' },
@@ -42,10 +42,9 @@ describe('analyzeFourWeekRepeats', () => {
 
     const result = analyzeFourWeekRepeats(currentMonth);
 
-    expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-04-05'))).toEqual({
-      countIn4Weeks: 2,
-      nearbyDates: ['2026-04-26'],
-    });
+    // 4/5 時点では未来の 4/26 を含めないためバッジなし
+    expect(result.byMemberDate.has(makeMemberDateKey('m1', '2026-04-05'))).toBe(false);
+    // 4/26 時点では過去4週間（4/5, 4/26）の2回として過去の 4/5 のみ表示
     expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-04-26'))).toEqual({
       countIn4Weeks: 2,
       nearbyDates: ['2026-04-05'],
@@ -62,54 +61,48 @@ describe('analyzeFourWeekRepeats', () => {
     ]);
   });
 
-  it('flags cross-month repeats within 21 days (both previous and next month)', () => {
+  it('flags cross-month repeats from previous month only, and never includes future next-month dates', () => {
     const currentMonth = [
-      makeAssignment('2026-05-10', [{ id: 'm1', name: '田中' }]),
-      makeAssignment('2026-05-24', [{ id: 'm2', name: '佐藤' }]),
+      makeAssignment('2027-01-10', [{ id: 'm1', name: '田中' }]),
+      makeAssignment('2027-01-24', [{ id: 'm2', name: '佐藤' }]),
     ];
     const adjacentMonths = [
-      makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }]), // 21 days before 5/10
-      makeAssignment('2026-06-07', [{ id: 'm2', name: '佐藤' }]), // 14 days after 5/24
+      makeAssignment('2026-12-20', [{ id: 'm1', name: '田中' }]), // 21 days before 1/10 (past)
+      makeAssignment('2027-02-07', [{ id: 'm2', name: '佐藤' }]), // 14 days after 1/24 (future)
+      makeAssignment('2027-02-14', [{ id: 'm2', name: '佐藤' }]), // 21 days after 1/24 (future)
     ];
 
     const result = analyzeFourWeekRepeats(currentMonth, adjacentMonths);
 
-    expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-05-10'))).toEqual({
+    // 前月（過去）からの21日以内は検出される
+    expect(result.byMemberDate.get(makeMemberDateKey('m1', '2027-01-10'))).toEqual({
       countIn4Weeks: 2,
-      nearbyDates: ['2026-04-19'],
+      nearbyDates: ['2026-12-20'],
     });
-    expect(result.byMemberDate.get(makeMemberDateKey('m2', '2026-05-24'))).toEqual({
-      countIn4Weeks: 2,
-      nearbyDates: ['2026-06-07'],
-    });
+    // 翌月（未来: 2/7, 2/14）はカウントにも日付表示にも含めない
+    expect(result.byMemberDate.has(makeMemberDateKey('m2', '2027-01-24'))).toBe(false);
     expect(result.summary).toEqual([
       {
         memberId: 'm1',
         memberName: '田中',
         maxCountIn4Weeks: 2,
-        dates: ['2026-04-19', '2026-05-10'],
-      },
-      {
-        memberId: 'm2',
-        memberName: '佐藤',
-        maxCountIn4Weeks: 2,
-        dates: ['2026-05-24', '2026-06-07'],
+        dates: ['2026-12-20', '2027-01-10'],
       },
     ]);
   });
 
-  it('flags repeats across fiscal-year and calendar-year boundaries', () => {
+  it('flags repeats across fiscal-year and calendar-year boundaries (past 4 weeks)', () => {
     const aprilCurrent = [makeAssignment('2026-04-12', [{ id: 'm1', name: '田中' }])];
-    const marchAdjacent = [makeAssignment('2026-03-22', [{ id: 'm1', name: '田中' }])];
-    const aprilResult = analyzeFourWeekRepeats(aprilCurrent, marchAdjacent);
+    const marchPrior = [makeAssignment('2026-03-22', [{ id: 'm1', name: '田中' }])];
+    const aprilResult = analyzeFourWeekRepeats(aprilCurrent, marchPrior);
     expect(aprilResult.byMemberDate.get(makeMemberDateKey('m1', '2026-04-12'))).toEqual({
       countIn4Weeks: 2,
       nearbyDates: ['2026-03-22'],
     });
 
     const janCurrent = [makeAssignment('2027-01-10', [{ id: 'm2', name: '佐藤' }])];
-    const decAdjacent = [makeAssignment('2026-12-20', [{ id: 'm2', name: '佐藤' }])];
-    const janResult = analyzeFourWeekRepeats(janCurrent, decAdjacent);
+    const decPrior = [makeAssignment('2026-12-20', [{ id: 'm2', name: '佐藤' }])];
+    const janResult = analyzeFourWeekRepeats(janCurrent, decPrior);
     expect(janResult.byMemberDate.get(makeMemberDateKey('m2', '2027-01-10'))).toEqual({
       countIn4Weeks: 2,
       nearbyDates: ['2026-12-20'],
@@ -121,29 +114,31 @@ describe('analyzeFourWeekRepeats', () => {
       makeAssignment('2026-05-03', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-05-31', [{ id: 'm1', name: '田中' }]), // 28 days later
     ];
-    const adjacentMonths = [
+    const priorMonths = [
       makeAssignment('2026-04-05', [{ id: 'm1', name: '田中' }]), // 28 days before 5/3
     ];
 
-    const result = analyzeFourWeekRepeats(currentMonth, adjacentMonths);
+    const result = analyzeFourWeekRepeats(currentMonth, priorMonths);
 
     expect(result.byMemberDate.size).toBe(0);
     expect(result.summary).toEqual([]);
   });
 
-  it('counts 3 assignments inside a single 21-day window accurately', () => {
+  it('counts 3 assignments inside a single past 21-day window progressively without future dates', () => {
     const currentMonth = [
       makeAssignment('2026-05-03', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-05-10', [{ id: 'm1', name: '田中' }]),
     ];
-    const adjacentMonths = [makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }])];
+    const priorMonths = [makeAssignment('2026-04-19', [{ id: 'm1', name: '田中' }])];
 
-    const result = analyzeFourWeekRepeats(currentMonth, adjacentMonths);
+    const result = analyzeFourWeekRepeats(currentMonth, priorMonths);
 
+    // 5/3 時点では過去4週間は 4/19, 5/3 の2回（未来の 5/10 は含めない）
     expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-05-03'))).toEqual({
-      countIn4Weeks: 3,
-      nearbyDates: ['2026-04-19', '2026-05-10'],
+      countIn4Weeks: 2,
+      nearbyDates: ['2026-04-19'],
     });
+    // 5/10 時点では過去4週間は 4/19, 5/3, 5/10 の3回
     expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-05-10'))).toEqual({
       countIn4Weeks: 3,
       nearbyDates: ['2026-04-19', '2026-05-03'],
@@ -151,7 +146,7 @@ describe('analyzeFourWeekRepeats', () => {
     expect(result.summary[0].maxCountIn4Weeks).toBe(3);
   });
 
-  it('keeps countIn4Weeks at 2 when a date bridges two separate 21-day pairs (42 days apart)', () => {
+  it('excludes future May date from April 26 badge even when bridging two 21-day pairs', () => {
     const currentMonth = [
       makeAssignment('2026-04-05', [{ id: 'm1', name: '田中' }]),
       makeAssignment('2026-04-26', [{ id: 'm1', name: '田中' }]),
@@ -162,10 +157,10 @@ describe('analyzeFourWeekRepeats', () => {
 
     expect(result.byMemberDate.get(makeMemberDateKey('m1', '2026-04-26'))).toEqual({
       countIn4Weeks: 2,
-      nearbyDates: ['2026-04-05', '2026-05-17'],
+      nearbyDates: ['2026-04-05'],
     });
     expect(result.summary[0].maxCountIn4Weeks).toBe(2);
-    expect(result.summary[0].dates).toEqual(['2026-04-05', '2026-04-26', '2026-05-17']);
+    expect(result.summary[0].dates).toEqual(['2026-04-05', '2026-04-26']);
   });
 
   it('ignores repeats that occur solely in adjacent months without touching the displayed month', () => {
