@@ -1,4 +1,14 @@
 import type { AppDatabase } from './app-database.js';
+import { computeSnapshotDiff, type HistoryDiff } from './history-diff.js';
+
+export type {
+  HistoryAssignmentDiff,
+  HistoryDiff,
+  HistoryFieldChange,
+  HistoryMemberDiff,
+  HistoryScheduleDiff,
+  HistoryUnavailabilityDiff,
+} from './history-diff.js';
 
 export type HistorySource = 'web' | 'mcp' | 'system';
 
@@ -16,6 +26,12 @@ export interface HistoryEntryDto {
   summary: HistorySummary;
 }
 
+export interface HistoryDetailDto extends HistoryEntryDto {
+  comparedTo: 'next_snapshot' | 'current';
+  nextSnapshotId: number | null;
+  diff: HistoryDiff;
+}
+
 export interface SnapshotPayload {
   version: 1;
   members: MemberRow[];
@@ -24,7 +40,7 @@ export interface SnapshotPayload {
   assignments: AssignmentRow[];
 }
 
-interface MemberUnavailabilityRow {
+export interface MemberUnavailabilityRow {
   id: string;
   member_id: string;
   start_date: string;
@@ -32,7 +48,7 @@ interface MemberUnavailabilityRow {
   reason: string;
 }
 
-interface MemberRow {
+export interface MemberRow {
   id: string;
   name: string;
   gender: string;
@@ -48,7 +64,7 @@ interface MemberRow {
   unavailable_weeks?: string | null;
 }
 
-interface ScheduleRow {
+export interface ScheduleRow {
   id: string;
   date: string;
   is_excluded: number;
@@ -64,7 +80,7 @@ interface ScheduleRow {
   leader_count: number;
 }
 
-interface AssignmentRow {
+export interface AssignmentRow {
   id: string;
   schedule_id: string;
   group_number: number;
@@ -179,6 +195,72 @@ export class HistoryService {
         assignments: row.assignment_count,
       },
     }));
+  }
+
+  getSnapshotDetail(id: number): HistoryDetailDto | null {
+    const row = this.db
+      .prepare(
+        `SELECT id, created_at, action, source, member_count, schedule_count, assignment_count, snapshot_json
+         FROM history_snapshots
+         WHERE id = ?`,
+      )
+      .get(id) as (HistoryRow & { snapshot_json: string }) | undefined;
+
+    if (!row) return null;
+
+    let beforePayload: SnapshotPayload;
+    try {
+      beforePayload = JSON.parse(row.snapshot_json) as SnapshotPayload;
+    } catch {
+      throw new Error('Corrupted snapshot data');
+    }
+
+    const nextRow = this.db
+      .prepare(
+        `SELECT id, snapshot_json
+         FROM history_snapshots
+         WHERE id > ?
+         ORDER BY id ASC
+         LIMIT 1`,
+      )
+      .get(id) as { id: number; snapshot_json: string } | undefined;
+
+    let afterPayload: SnapshotPayload;
+    let comparedTo: 'next_snapshot' | 'current';
+    let nextSnapshotId: number | null;
+
+    if (nextRow) {
+      try {
+        afterPayload = JSON.parse(nextRow.snapshot_json) as SnapshotPayload;
+      } catch {
+        throw new Error('Corrupted snapshot data');
+      }
+      comparedTo = 'next_snapshot';
+      nextSnapshotId = nextRow.id;
+    } else {
+      afterPayload = this.buildSnapshotPayload();
+      comparedTo = 'current';
+      nextSnapshotId = null;
+    }
+
+    const diff = computeSnapshotDiff(beforePayload, afterPayload);
+
+    return {
+      id: row.id,
+      createdAt: row.created_at,
+      action: row.action,
+      source: (row.source === 'mcp' || row.source === 'system'
+        ? row.source
+        : 'web') as HistorySource,
+      summary: {
+        members: row.member_count,
+        schedules: row.schedule_count,
+        assignments: row.assignment_count,
+      },
+      comparedTo,
+      nextSnapshotId,
+      diff,
+    };
   }
 
   restoreSnapshot(id: number, source: HistorySource = 'web'): RestoreSnapshotResult | null {
