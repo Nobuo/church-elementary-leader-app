@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { Member } from '@domain/entities/member';
+import { Assignment } from '@domain/entities/assignment';
 import { Gender } from '@domain/value-objects/gender';
 import { Language } from '@domain/value-objects/language';
 import { GradeGroup } from '@domain/value-objects/grade-group';
 import { MemberType } from '@domain/value-objects/member-type';
-import { createMemberId } from '@shared/types';
+import { createMemberId, createScheduleId } from '@shared/types';
 import {
   checkLanguageBalance,
   checkLanguageCommunication,
@@ -13,6 +14,7 @@ import {
   checkSpouseSameGroup,
   checkExcessiveCount,
   checkHelperOnlyGroup,
+  checkMinInterval,
 } from '@domain/services/constraint-checker';
 import { ViolationType } from '@domain/value-objects/constraint-violation';
 import { MemberId } from '@shared/types';
@@ -417,6 +419,34 @@ describe('constraint-checker', () => {
 
       expect(checkLanguageCommunication([jp1, jp2])).toBeNull();
       expect(checkLanguageCommunication([en1, en2])).toBeNull();
+    });
+  });
+
+  describe('checkMinInterval (minimum 3-week interval / 2 weeks off)', () => {
+    it('flags assignments 1 week (7 days) and 2 weeks (14 days) apart, and allows 3 weeks (21 days) apart', () => {
+      const m1 = makeMember({ name: 'Alice' });
+      const m2 = makeMember({ name: 'Bob' });
+      const schedJan10 = createScheduleId();
+      const existing = [Assignment.create(schedJan10, 1, [m1.id, m2.id])];
+      const dateMap = new Map<string, string>([[schedJan10, '2027-01-10']]);
+
+      // 1/17 (7日差: 0週空き) → NG
+      const v1 = checkMinInterval(m1.id, '2027-01-17', existing, dateMap);
+      expect(v1?.type).toBe(ViolationType.MIN_INTERVAL);
+      expect(v1?.messageKey).toBe('violations.minInterval');
+
+      // 1/24 (14日差: 1週空き) → NG
+      const v2 = checkMinInterval(m1.id, '2027-01-24', existing, dateMap);
+      expect(v2?.type).toBe(ViolationType.MIN_INTERVAL);
+
+      // 1/31 (21日差: 2週空き) → OK
+      expect(checkMinInterval(m1.id, '2027-01-31', existing, dateMap)).toBeNull();
+
+      // 逆方向（未来に既存割当があるケース）: 12/27 (14日差) → NG、12/20 (21日差) → OK
+      expect(checkMinInterval(m1.id, '2026-12-27', existing, dateMap)?.type).toBe(
+        ViolationType.MIN_INTERVAL,
+      );
+      expect(checkMinInterval(m1.id, '2026-12-20', existing, dateMap)).toBeNull();
     });
   });
 });

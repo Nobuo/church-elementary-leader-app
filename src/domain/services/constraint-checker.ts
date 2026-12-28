@@ -134,6 +134,12 @@ export function checkSpouseSameGroupMulti(members: Member[]): ConstraintViolatio
   return null;
 }
 
+/**
+ * 同じメンバーの担当間隔の最小日数。
+ * 担当と担当の間に最低2週空ける（例: 1/10 → 1/17・1/24はNG、1/31[21日差]からOK）。
+ */
+export const MIN_INTERVAL_DAYS = 21;
+
 export function checkMinInterval(
   memberId: MemberId,
   date: string,
@@ -141,7 +147,7 @@ export function checkMinInterval(
   scheduleIdToDate: Map<string, string>,
 ): ConstraintViolation | null {
   const targetDate = new Date(date);
-  const twoWeeksMs = 14 * 24 * 60 * 60 * 1000;
+  const minIntervalMs = MIN_INTERVAL_DAYS * 24 * 60 * 60 * 1000;
 
   for (const assignment of existingAssignments) {
     if (!assignment.containsMember(memberId)) continue;
@@ -149,12 +155,12 @@ export function checkMinInterval(
     if (!assignedDateStr) continue;
     const assignedDate = new Date(assignedDateStr);
     const diff = Math.abs(targetDate.getTime() - assignedDate.getTime());
-    if (diff < twoWeeksMs) {
+    if (diff < minIntervalMs) {
       return {
         type: ViolationType.MIN_INTERVAL,
         severity: Severity.WARNING,
         memberIds: [memberId],
-        message: `Member was assigned within the last 2 weeks`,
+        message: 'Member has another assignment within 3 weeks (minimum 2 weeks off required)',
         messageKey: 'violations.minInterval',
         messageParams: {},
       };

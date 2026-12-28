@@ -97,7 +97,7 @@ export const ja = {
     sameGender: '{name}は同性ペアが必要です',
     monthlyDuplicate: '当月に既に割り当てられています',
     spouseSameGroup: '{name1}と{name2}は配偶者で同じグループです',
-    minInterval: '2週間以内に割り当てがあります',
+    minInterval: '担当間隔が3週間未満です（間に2週空ける必要があります）',
     excessiveCount: '{name}: {count}回（目安 ~{expected}回、{direction}）',
     notEnoughMembers: '{date}のメンバーが不足: 高学年{upper}名、低学年{lower}名',
     notEnoughMembersCombined: '{date}の合同日メンバーが不足（{count}名のみ）',

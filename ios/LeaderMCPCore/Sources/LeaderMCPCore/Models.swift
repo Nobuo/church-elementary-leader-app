@@ -238,7 +238,7 @@ public struct ConstraintViolationDTO: Codable, Equatable, Sendable {
                 "violations.sameGender": "{name}は同性ペアが必要です",
                 "violations.monthlyDuplicate": "当月に既に割り当てられています",
                 "violations.spouseSameGroup": "{name1}と{name2}は配偶者で同じグループです",
-                "violations.minInterval": "2週間以内に割り当てがあります",
+                "violations.minInterval": "担当間隔が3週間未満です（間に2週空ける必要があります）",
                 "violations.excessiveCount": "{name}: {count}回（目安 ~{expected}回、{direction}）",
                 "violations.notEnoughMembers": "{date}のメンバーが不足: 高学年{upper}名、低学年{lower}名",
                 "violations.notEnoughMembersCombined": "{date}の合同日メンバーが不足（{count}名のみ）",
@@ -261,7 +261,7 @@ public struct ConstraintViolationDTO: Codable, Equatable, Sendable {
                 "violations.sameGender": "{name} requires same-gender pairing",
                 "violations.monthlyDuplicate": "Member is already assigned this month",
                 "violations.spouseSameGroup": "Spouses {name1} and {name2} are in the same group",
-                "violations.minInterval": "Member was assigned within the last 2 weeks",
+                "violations.minInterval": "Less than 3 weeks between assignments (at least 2 weeks off required)",
                 "violations.excessiveCount": "{name}: {count} assignments (expected ~{expected}, {direction})",
                 "violations.notEnoughMembers": "Not enough members for {date}: {upper} upper, {lower} lower",
                 "violations.notEnoughMembersCombined": "Not enough members for combined day {date} ({count} available)",
@@ -358,7 +358,7 @@ public struct AssignmentCandidateDTO: Codable, Identifiable, Equatable, Sendable
             case "sameGender": return "同性ペア制約"
             case "spouse": return "配偶者と同グループ"
             case "monthlyDuplicate": return "当月重複"
-            case "minInterval": return "2週間以内に担当あり"
+            case "minInterval": return "3週間未満に担当あり（間2週空き必要）"
             case "classLanguageCoverage": return "分級日バイリンガル不足"
             case "excessiveCount": return "担当回数が平均超過"
             default: return key
@@ -376,7 +376,7 @@ public struct AssignmentCandidateDTO: Codable, Identifiable, Equatable, Sendable
             case "sameGender": return "Same-gender constraint"
             case "spouse": return "Spouse in same group"
             case "monthlyDuplicate": return "Monthly duplicate"
-            case "minInterval": return "Assigned within 2 weeks"
+            case "minInterval": return "Assigned within 3 weeks (need 2 weeks off)"
             case "classLanguageCoverage": return "Bilingual needed (split class)"
             case "excessiveCount": return "Above average count"
             default: return key
