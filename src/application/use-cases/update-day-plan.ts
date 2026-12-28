@@ -13,7 +13,6 @@ import {
   checkLanguageBalanceGroup,
   checkLanguageCommunication,
   checkMinInterval,
-  checkMinParentsCombined,
   checkMonthlyDuplicate,
   checkSameGender,
   checkSpouseSameGroupMulti,
@@ -289,11 +288,6 @@ export function updateDayPlan(
 
       const helperOnlyV = checkHelperOnlyGroup(groupMembers);
       if (helperOnlyV) violations.push(helperOnlyV);
-
-      if (!nextSchedule.isSplitClass) {
-        const minParentsV = checkMinParentsCombined(groupMembers);
-        if (minParentsV) violations.push(minParentsV);
-      }
     }
 
     for (const m of groupMembers) {

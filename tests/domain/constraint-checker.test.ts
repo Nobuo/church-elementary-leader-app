@@ -13,7 +13,6 @@ import {
   checkSpouseSameGroup,
   checkExcessiveCount,
   checkHelperOnlyGroup,
-  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 import { ViolationType } from '@domain/value-objects/constraint-violation';
 import { MemberId } from '@shared/types';
@@ -418,37 +417,6 @@ describe('constraint-checker', () => {
 
       expect(checkLanguageCommunication([jp1, jp2])).toBeNull();
       expect(checkLanguageCommunication([en1, en2])).toBeNull();
-    });
-  });
-
-  describe('checkMinParentsCombined', () => {
-    it('returns MIN_PARENTS_COMBINED for a 3-person group with only 1 parent', () => {
-      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
-      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
-      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
-
-      const v = checkMinParentsCombined([p1, h1, h2]);
-      expect(v).not.toBeNull();
-      expect(v?.type).toBe(ViolationType.MIN_PARENTS_COMBINED);
-      expect(v?.messageKey).toBe('violations.minParentsCombined');
-    });
-
-    it('returns null when a 3-person combined group has 2 or more parents', () => {
-      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
-      const p2 = makeMember({ name: 'P2', memberType: MemberType.PARENT_COUPLE });
-      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
-
-      expect(checkMinParentsCombined([p1, p2, h1])).toBeNull();
-    });
-
-    it('returns null for 0 parents (handled by checkHelperOnlyGroup) or 2-person split groups', () => {
-      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
-      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
-      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
-      const h3 = makeMember({ name: 'H3', memberType: MemberType.HELPER });
-
-      expect(checkMinParentsCombined([h1, h2, h3])).toBeNull();
-      expect(checkMinParentsCombined([p1, h1])).toBeNull();
     });
   });
 });

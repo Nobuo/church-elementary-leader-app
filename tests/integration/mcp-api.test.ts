@@ -554,7 +554,7 @@ describe('MCP API (/mcp)', () => {
       ).toBe(true);
     });
 
-    it('reports LANGUAGE_COMMUNICATION and MIN_PARENTS_COMBINED warnings in update_day_plan dryRun and candidate picker', async () => {
+    it('reports LANGUAGE_COMMUNICATION warning in update_day_plan dryRun and candidate picker', async () => {
       const enParent = (
         await callTool('register_member', {
           name: 'ClintTest',
@@ -607,14 +607,8 @@ describe('MCP API (/mcp)', () => {
             v.messageKey === 'violations.languageCommunication',
         ),
       ).toBe(true);
-      expect(
-        violations.some(
-          (v) =>
-            v.type === 'MIN_PARENTS_COMBINED' && v.messageKey === 'violations.minParentsCombined',
-        ),
-      ).toBe(true);
 
-      // 候補取得ツールで、すでに enParent + jpHelper1 が入っている合同日に jpHelper2 を選ぶと両警告が付く
+      // 候補取得ツールで、すでに enParent + jpHelper1 が入っている合同日に jpHelper2 を選ぶと languageCommunication 警告が付く
       const candidatesRes = await callTool('list_assignment_candidates', {
         date: firstDate,
         excludeIds: [enParent.id, jpHelper1.id],
@@ -631,7 +625,6 @@ describe('MCP API (/mcp)', () => {
       expect(helper2Candidate).toBeDefined();
       expect(helper2Candidate?.recommended).toBe(false);
       expect(helper2Candidate?.warnings).toContain('languageCommunication');
-      expect(helper2Candidate?.warnings).toContain('minParentsCombined');
     });
   });
 });

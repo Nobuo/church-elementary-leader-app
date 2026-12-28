@@ -109,7 +109,6 @@ export const en = {
       'Not enough bilingual leaders for split-class day (required: 2, actual: {count})',
     helperOnEventDay: 'HELPER members cannot be assigned on event days',
     helperOnlyGroup: 'Group cannot consist only of helpers (at least 1 parent is required)',
-    minParentsCombined: 'Combined day (3+ leaders) requires at least 2 parents (actual: {count})',
     languageCommunication:
       'Group mixes English-only and Japanese-only members without a bilingual leader',
     rotationSkip:

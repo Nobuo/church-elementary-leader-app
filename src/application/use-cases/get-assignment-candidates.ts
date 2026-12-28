@@ -100,16 +100,6 @@ export function getAssignmentCandidates(
       ) {
         exclusionWarnings.push('helperOnlyGroup');
       }
-      if (!isSplitClass && maxGroupSize >= 3 && m.memberType === MemberType.HELPER) {
-        const parentsInGroup = partners.filter((p) => p.memberType !== MemberType.HELPER).length;
-        const remainingSlotsAfter = Math.max(0, maxGroupSize - (partners.length + 1));
-        if (
-          !exclusionWarnings.includes('helperOnlyGroup') &&
-          parentsInGroup + remainingSlotsAfter < 2
-        ) {
-          exclusionWarnings.push('minParentsCombined');
-        }
-      }
 
       if (isEbtDay && m.language === Language.ENGLISH) {
         let hasNonEbtDate = true;

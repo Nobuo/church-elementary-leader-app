@@ -12,7 +12,6 @@ import {
   checkLanguageBalanceGroup,
   checkLanguageCommunication,
   checkMinInterval,
-  checkMinParentsCombined,
   checkMonthlyDuplicate,
   checkSameGender,
   checkSpouseSameGroupMulti,
@@ -106,11 +105,6 @@ function evaluateSlotViolations(
 
     const helperOnlyV = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyV) violations.push(helperOnlyV);
-
-    if (!isSplit) {
-      const minParentsV = checkMinParentsCombined(groupMembers);
-      if (minParentsV) violations.push(minParentsV);
-    }
   }
 
   if (date && !incomingMember.isAvailableOn(date)) {

@@ -235,26 +235,6 @@ export function checkHelperOnlyGroup(members: Member[]): ConstraintViolation | n
   return null;
 }
 
-/**
- * 合同日（3名以上）は保護者が最低2名必要。
- * ※保護者0名（全員ヘルパー）は checkHelperOnlyGroup が担当するため、ここでは保護者1名の場合を警告する。
- */
-export function checkMinParentsCombined(members: Member[]): ConstraintViolation | null {
-  if (members.length < 3) return null;
-  const parentCount = members.filter((m) => m.memberType !== MemberType.HELPER).length;
-  if (parentCount >= 1 && parentCount < 2) {
-    return {
-      type: ViolationType.MIN_PARENTS_COMBINED,
-      severity: Severity.WARNING,
-      memberIds: members.map((m) => m.id),
-      message: `Combined day (3+ leaders) requires at least 2 parents (actual: ${parentCount})`,
-      messageKey: 'violations.minParentsCombined',
-      messageParams: { count: String(parentCount) },
-    };
-  }
-  return null;
-}
-
 export function checkAll(
   member1: Member,
   member2: Member,

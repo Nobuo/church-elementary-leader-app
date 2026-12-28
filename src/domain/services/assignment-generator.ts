@@ -17,7 +17,6 @@ import {
   checkSpouseSameGroupMulti,
   checkMinInterval,
   checkHelperOnlyGroup,
-  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 
 interface GenerationContext {
@@ -41,7 +40,6 @@ interface PoolBalanceContext {
 }
 
 const STRUCTURAL_HARD_PENALTY = 500000;
-const MIN_PARENTS_COMBINED_PENALTY = 250000;
 const MONTHLY_DUPLICATE_HARD_PENALTY = 100000;
 const LANGUAGE_COMMUNICATION_PENALTY = 50000;
 const MIN_INTERVAL_PENALTY = 10000;
@@ -551,13 +549,6 @@ function scoreCombinedGroup(
     violations.push(helperOnlyViolation);
   }
 
-  // ハード制約: 合同日（3名以上）は保護者2名以上必要（保護者0名の HELPER_ONLY_GROUP より優先して回避）
-  const minParentsViolation = checkMinParentsCombined(members);
-  if (minParentsViolation) {
-    score += MIN_PARENTS_COMBINED_PENALTY;
-    violations.push(minParentsViolation);
-  }
-
   // BOTH温存: BOTH メンバー1名につき +3
   for (const m of members) {
     if (m.language === Language.BOTH) {
@@ -826,9 +817,6 @@ function scoreViolationBatch(violations: ConstraintViolation[]): number {
       case ViolationType.SAME_GENDER:
       case ViolationType.HELPER_ONLY_GROUP:
         total += 10000;
-        break;
-      case ViolationType.MIN_PARENTS_COMBINED:
-        total += 5000;
         break;
       case ViolationType.MONTHLY_DUPLICATE:
         total += 1000;

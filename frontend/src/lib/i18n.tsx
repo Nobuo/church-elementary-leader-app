@@ -205,8 +205,6 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'イベント日にはヘルパーを割り当てできません',
     'violations.helperOnlyGroup':
       'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
-    'violations.minParentsCombined':
-      '合同日（3名以上）は保護者が2名以上必要です（現在: {count}名）',
     'violations.languageCommunication':
       '英語のみと日本語のみの組み合わせです（日英両対応のメンバーが必要です）',
     'violations.rotationSkip':
@@ -452,8 +450,6 @@ const MESSAGES = {
     'violations.helperOnEventDay': 'HELPER members cannot be assigned on event days',
     'violations.helperOnlyGroup':
       'Group cannot consist only of helpers (at least 1 parent is required)',
-    'violations.minParentsCombined':
-      'Combined day (3+ leaders) requires at least 2 parents (actual: {count})',
     'violations.languageCommunication':
       'Group mixes English-only and Japanese-only members without a bilingual leader',
     'violations.rotationSkip':

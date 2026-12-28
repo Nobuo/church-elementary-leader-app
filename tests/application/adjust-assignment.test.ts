@@ -255,52 +255,6 @@ describe('adjustAssignment', () => {
     }
   });
 
-  it('returns MIN_PARENTS_COMBINED warning when a combined day group ends up with only 1 parent', () => {
-    const p1 = makeMember('Parent1', {
-      language: Language.BOTH,
-      memberType: MemberType.PARENT_SINGLE,
-    });
-    const p2 = makeMember('Parent2', {
-      language: Language.JAPANESE,
-      memberType: MemberType.PARENT_SINGLE,
-    });
-    const h1 = makeMember('Helper1', {
-      language: Language.JAPANESE,
-      memberType: MemberType.HELPER,
-    });
-    const h2 = makeMember('Helper2', {
-      language: Language.JAPANESE,
-      memberType: MemberType.HELPER,
-    });
-
-    const scheduleResult = Schedule.create('2026-04-05');
-    if (!scheduleResult.ok) throw new Error('bad schedule');
-    const schedule = scheduleResult.value; // combined day (isSplitClass=false)
-
-    const assignment = Assignment.create(schedule.id, 1, [p1.id, p2.id, h1.id]);
-    const { memberRepo, assignmentRepo, scheduleRepo } = createRepos(
-      [p1, p2, h1, h2],
-      [assignment],
-      [schedule],
-    );
-
-    const result = adjustAssignment(
-      assignment.id,
-      p2.id,
-      h2.id,
-      assignmentRepo,
-      memberRepo,
-      scheduleRepo,
-    );
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(
-        result.value.violations.some((v) => v.type === ViolationType.MIN_PARENTS_COMBINED),
-      ).toBe(true);
-    }
-  });
-
   it('returns GRADE_GROUP_MISMATCH warning when replacing with different grade group', () => {
     const m1 = makeMember('Lower1', { language: Language.BOTH, gradeGroup: GradeGroup.LOWER });
     const m2 = makeMember('Lower2', { language: Language.BOTH, gradeGroup: GradeGroup.LOWER });

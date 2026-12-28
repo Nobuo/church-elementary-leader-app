@@ -2150,7 +2150,7 @@ describe('generateAssignments', () => {
     });
   });
 
-  describe('language communication bridge and combined-day min 2 parents', () => {
+  describe('language communication bridge', () => {
     it('never pairs ENGLISH-only with JAPANESE-only without a BOTH bridge when a BOTH member is available', () => {
       const enParent = makeMember('EN-Parent', {
         language: Language.ENGLISH,
@@ -2217,72 +2217,6 @@ describe('generateAssignments', () => {
       );
       expect(assignments).toHaveLength(1);
       expect(violations.some((v) => v.type === ViolationType.LANGUAGE_COMMUNICATION)).toBe(true);
-    });
-
-    it('always includes at least 2 parents on a 3-person combined day when 2+ parents are available', () => {
-      const p1 = makeMember('Parent1', {
-        language: Language.BOTH,
-        memberType: MemberType.PARENT_SINGLE,
-      });
-      const p2 = makeMember('Parent2', {
-        language: Language.JAPANESE,
-        memberType: MemberType.PARENT_SINGLE,
-      });
-      const h1 = makeMember('Helper1', {
-        language: Language.JAPANESE,
-        memberType: MemberType.HELPER,
-      });
-      const h2 = makeMember('Helper2', {
-        language: Language.JAPANESE,
-        memberType: MemberType.HELPER,
-      });
-
-      const members = [p1, p2, h1, h2];
-      const memberById = new Map(members.map((m) => [m.id, m]));
-      const schedule = makeSchedule('2027-02-21');
-
-      for (let run = 0; run < 20; run++) {
-        // 保護者のカウントがヘルパーより多くても、合同3名日は必ず保護者2名以上になる
-        const counts = new Map<MemberId, number>([
-          [p1.id, 10],
-          [p2.id, 10],
-          [h1.id, 0],
-          [h2.id, 0],
-        ]);
-        const { assignments, violations } = generateAssignments([schedule], members, [], counts);
-        expect(assignments).toHaveLength(1);
-        const group = assignments[0].memberIds.map((id) => memberById.get(id)!);
-        const parentCount = group.filter((m) => m.memberType !== MemberType.HELPER).length;
-        expect(parentCount).toBeGreaterThanOrEqual(2);
-        expect(violations.some((v) => v.type === ViolationType.MIN_PARENTS_COMBINED)).toBe(false);
-      }
-    });
-
-    it('emits MIN_PARENTS_COMBINED warning when only 1 parent is available for a combined day', () => {
-      const p1 = makeMember('Parent1', {
-        language: Language.BOTH,
-        memberType: MemberType.PARENT_SINGLE,
-      });
-      const h1 = makeMember('Helper1', {
-        language: Language.JAPANESE,
-        memberType: MemberType.HELPER,
-      });
-      const h2 = makeMember('Helper2', {
-        language: Language.JAPANESE,
-        memberType: MemberType.HELPER,
-      });
-
-      const schedule = makeSchedule('2027-02-21');
-      const { assignments, violations } = generateAssignments(
-        [schedule],
-        [p1, h1, h2],
-        [],
-        new Map(),
-      );
-      expect(assignments).toHaveLength(1);
-      expect(assignments[0].containsMember(p1.id)).toBe(true);
-      expect(violations.some((v) => v.type === ViolationType.MIN_PARENTS_COMBINED)).toBe(true);
-      expect(violations.some((v) => v.type === ViolationType.HELPER_ONLY_GROUP)).toBe(false);
     });
   });
 });

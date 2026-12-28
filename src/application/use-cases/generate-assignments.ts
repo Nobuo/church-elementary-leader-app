@@ -16,7 +16,6 @@ import {
   checkMinInterval,
   checkClassLanguageCoverage,
   checkHelperOnlyGroup,
-  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 import { MemberType } from '@domain/value-objects/member-type';
 import { GradeGroup } from '@domain/value-objects/grade-group';
@@ -266,12 +265,6 @@ export function adjustAssignment(
     // ヘルパーのみのグループ不可（保護者が最低1名必要）
     const helperOnlyViolation = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyViolation) violations.push(helperOnlyViolation);
-
-    // 合同日（3名以上）は保護者2名以上必要
-    if (isCombinedDay) {
-      const minParentsViolation = checkMinParentsCombined(groupMembers);
-      if (minParentsViolation) violations.push(minParentsViolation);
-    }
 
     // 分級日のクラス別言語カバーを確認する
     if (schedule?.isSplitClass) {
@@ -631,11 +624,6 @@ export function assignToVacantSlot(
 
     const helperOnlyViolation = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyViolation) violations.push(helperOnlyViolation);
-
-    if (isCombinedDay) {
-      const minParentsViolation = checkMinParentsCombined(groupMembers);
-      if (minParentsViolation) violations.push(minParentsViolation);
-    }
 
     if (schedule?.isSplitClass) {
       const sameDateAssignments = assignmentRepo.findByScheduleIds([updated.scheduleId]);
