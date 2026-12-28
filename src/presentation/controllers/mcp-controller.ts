@@ -625,6 +625,19 @@ const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'get_history_detail',
+    description:
+      'Get detailed before/after diff for a specific history snapshot ID (assignments, schedules, notes, members, unavailabilities).',
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', minimum: 1 },
+      },
+      required: ['id'],
+    },
+  },
+  {
     name: 'restore_history',
     description:
       'Restore database state to a previous history snapshot ID (auto-backs up current state first).',
@@ -1267,6 +1280,15 @@ function executeTool(
       const rawLimit = args.limit !== undefined ? Number(args.limit) : 50;
       const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : 50;
       return toolSuccess({ entries: historyService.listSnapshots(limit) });
+    }
+
+    case 'get_history_detail': {
+      if (!historyService) return toolError('History service is not enabled');
+      const id = Number(args.id);
+      if (!Number.isInteger(id) || id <= 0) return toolError('id must be a positive integer');
+      const detail = historyService.getSnapshotDetail(id);
+      if (!detail) return toolError(`History snapshot #${id} not found`);
+      return toolSuccess(detail);
     }
 
     case 'restore_history': {

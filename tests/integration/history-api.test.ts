@@ -116,4 +116,115 @@ describe('Version History & Restore API (REST + MCP)', () => {
     expect(entries).toHaveLength(3);
     expect(entries.map((e) => e.action)).toEqual(['action_5', 'action_4', 'action_3']);
   });
+
+  it('returns detailed before/after diff via REST GET /api/history/:id and MCP get_history_detail', async () => {
+    // 1. メンバー3名を作成
+    const m1 = (
+      await request(app).post('/api/members').send({
+        name: '山田太郎',
+        gender: 'MALE',
+        language: 'BOTH',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+      })
+    ).body;
+    const m2 = (
+      await request(app).post('/api/members').send({
+        name: '佐藤花子',
+        gender: 'FEMALE',
+        language: 'JAPANESE',
+        gradeGroup: 'UPPER',
+        memberType: 'HELPER',
+      })
+    ).body;
+    const m3 = (
+      await request(app).post('/api/members').send({
+        name: '鈴木一郎',
+        gender: 'MALE',
+        language: 'JAPANESE',
+        gradeGroup: 'UPPER',
+        memberType: 'PARENT_SINGLE',
+      })
+    ).body;
+
+    // 2. スケジュール生成 → メモ更新 → グループ作成 → 空き枠割当 → メンバー交代
+    const scheds = (
+      await request(app).post('/api/schedules/generate').send({ year: 2027, month: 5 })
+    ).body as Array<{ id: string; date: string }>;
+    const targetSched = scheds[0];
+
+    await request(app)
+      .put(`/api/schedules/${targetSched.id}/note`)
+      .send({ noteJa: '特別集会メモ', noteEn: 'Special gathering' })
+      .expect(200);
+
+    const createdGroup = (
+      await request(app)
+        .post('/api/assignments/group')
+        .send({ scheduleId: targetSched.id, groupNumber: 1, memberId: m1.id })
+        .expect(201)
+    ).body;
+
+    await request(app)
+      .put(`/api/assignments/${createdGroup.assignment.id}/assign`)
+      .send({ memberId: m2.id })
+      .expect(200);
+
+    await request(app)
+      .put(`/api/assignments/${createdGroup.assignment.id}/adjust`)
+      .send({ oldMemberId: m2.id, newMemberId: m3.id })
+      .expect(200);
+
+    const histList = (await request(app).get('/api/history?limit=20').expect(200)).body
+      .entries as Array<{
+      id: number;
+      action: string;
+    }>;
+
+    // 最新: adjust_assignment (m2 -> m3)
+    const adjustEntry = histList[0];
+    expect(adjustEntry.action).toBe('adjust_assignment');
+    const adjustDetail = (await request(app).get(`/api/history/${adjustEntry.id}`).expect(200))
+      .body;
+    expect(adjustDetail.comparedTo).toBe('current');
+    expect(adjustDetail.diff.assignments).toHaveLength(1);
+    expect(adjustDetail.diff.assignments[0].date).toBe(targetSched.date);
+    expect(adjustDetail.diff.assignments[0].removedMembers).toEqual(['佐藤花子']);
+    expect(adjustDetail.diff.assignments[0].addedMembers).toEqual(['鈴木一郎']);
+
+    // メモ更新: set_schedule_note
+    const noteEntry = histList.find((e) => e.action === 'set_schedule_note');
+    expect(noteEntry).toBeDefined();
+    const noteDetail = (await request(app).get(`/api/history/${noteEntry!.id}`).expect(200)).body;
+    expect(noteDetail.comparedTo).toBe('next_snapshot');
+    expect(noteDetail.diff.schedules).toHaveLength(1);
+    expect(noteDetail.diff.schedules[0].changes).toEqual([
+      { field: 'noteJa', before: null, after: '特別集会メモ' },
+      { field: 'noteEn', before: null, after: 'Special gathering' },
+    ]);
+
+    // グループ作成・空き枠割当のアクション名も正しく記録されていること
+    expect(histList.some((e) => e.action === 'create_assignment_group')).toBe(true);
+    expect(histList.some((e) => e.action === 'assign_to_vacant_slot')).toBe(true);
+
+    // MCP get_history_detail でも同じ詳細が取得できること
+    const mcpDetailRes = await request(app)
+      .post('/mcp')
+      .set('Authorization', `Bearer ${TEST_TOKEN}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'get_history_detail', arguments: { id: adjustEntry.id } },
+      })
+      .expect(200);
+    expect(mcpDetailRes.body.result.isError).toBe(false);
+    expect(mcpDetailRes.body.result.structuredContent.diff.assignments[0].addedMembers).toEqual([
+      '鈴木一郎',
+    ]);
+
+    // 不正ID / 存在しないID のエラーハンドリング
+    await request(app).get('/api/history/abc').expect(400);
+    await request(app).get('/api/history/999999').expect(404);
+  });
 });

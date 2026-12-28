@@ -236,6 +236,19 @@ const MESSAGES = {
       '版 #{id}（{action}）の時点に戻しますか？現在の状態は自動でバックアップされます。',
     historyRestored:
       '版 #{id} の時点に復元しました（直前の状態は #{backupId} にバックアップされました）。',
+    historyDetailNoChanges: '記録されているデータに変更はありません。',
+    historyDetailError: '変更詳細の読み込みに失敗しました',
+    historyDiffAssignments: '割り当ての変更',
+    historyDiffSchedules: 'スケジュール・メモの変更',
+    historyDiffMembers: 'メンバー設定の変更',
+    historyDiffUnavailabilities: '不可期間の変更',
+    historyDiffAdded: '追加',
+    historyDiffRemoved: '削除',
+    historyDiffBefore: '変更前',
+    historyDiffAfter: '変更後',
+    historyDiffEmptyValue: '（なし）',
+    historyDiffShowMore: '他 {count}件を表示',
+    historyDiffCombined: '合同',
     savedToast: '保存しました',
     updatedToast: '更新しました',
     clearedToast: 'クリアしました',
@@ -480,6 +493,19 @@ const MESSAGES = {
     historyRestoreConfirm:
       'Restore to version #{id} ({action})? Your current state will be backed up automatically.',
     historyRestored: 'Restored to version #{id} (previous state backed up as #{backupId}).',
+    historyDetailNoChanges: 'No data changes detected for this entry.',
+    historyDetailError: 'Failed to load change details',
+    historyDiffAssignments: 'Assignment changes',
+    historyDiffSchedules: 'Schedule & memo changes',
+    historyDiffMembers: 'Member changes',
+    historyDiffUnavailabilities: 'Unavailable period changes',
+    historyDiffAdded: 'Added',
+    historyDiffRemoved: 'Removed',
+    historyDiffBefore: 'Before',
+    historyDiffAfter: 'After',
+    historyDiffEmptyValue: '(none)',
+    historyDiffShowMore: 'Show {count} more',
+    historyDiffCombined: 'Combined',
     savedToast: 'Saved',
     updatedToast: 'Updated',
     clearedToast: 'Cleared',
@@ -506,6 +532,7 @@ const HISTORY_ACTION_LABELS: Record<AppLang, Record<string, string>> = {
     toggle_schedule_splitClass: '分級日切替の前',
     set_schedule_flag: 'スケジュール設定変更の前',
     set_schedule_event_name: 'イベント名変更の前',
+    set_schedule_note: 'メモ変更の前',
     update_schedule_split_type: '分級タイプ変更の前',
     update_schedule_leader_count: 'リーダー人数変更の前',
     generate_monthly_assignments: '割り当て自動生成の前',
@@ -532,6 +559,7 @@ const HISTORY_ACTION_LABELS: Record<AppLang, Record<string, string>> = {
     toggle_schedule_splitClass: 'Before toggling split class',
     set_schedule_flag: 'Before updating schedule flag',
     set_schedule_event_name: 'Before updating event name',
+    set_schedule_note: 'Before updating schedule memo',
     update_schedule_split_type: 'Before updating split type',
     update_schedule_leader_count: 'Before updating leader count',
     generate_monthly_assignments: 'Before auto-generating assignments',
@@ -599,6 +627,19 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       return lang === 'ja'
         ? `版 #${targetId} へ復元する直前のバックアップ`
         : `Auto-backup before restoring #${targetId}`;
+    }
+    // 旧履歴のURL表記を分かりやすいアクション名に正規化
+    if (/^PUT \/api\/schedules\/[^/]+\/note$/.test(action)) {
+      return HISTORY_ACTION_LABELS[lang].set_schedule_note;
+    }
+    if (action === 'POST /api/assignments/group') {
+      return HISTORY_ACTION_LABELS[lang].create_assignment_group;
+    }
+    if (/^PUT \/api\/assignments\/[^/]+\/assign$/.test(action)) {
+      return HISTORY_ACTION_LABELS[lang].assign_to_vacant_slot;
+    }
+    if (action.startsWith('DELETE /api/assignments/by-date')) {
+      return HISTORY_ACTION_LABELS[lang].delete_assignments_by_date;
     }
     const [head, reason] = action.split(' — ', 2);
     const match = head.match(/^([a-zA-Z0-9_]+)(?:\s*\((.+)\))?$/);

@@ -33,13 +33,19 @@ function describeApiAction(req: Request): string {
   if (fullPath.includes('/toggle-ebt')) return 'toggle_schedule_ebt';
   if (fullPath.includes('/toggle-split-class')) return 'toggle_schedule_split_class';
   if (fullPath.includes('/event-name')) return 'set_schedule_event_name';
+  if (fullPath.endsWith('/note')) return 'set_schedule_note';
   if (fullPath.includes('/split-type')) return 'update_schedule_split_type';
   if (fullPath.includes('/leader-count')) return 'update_schedule_leader_count';
 
   if (fullPath === '/api/assignments/generate') return `generate_monthly_assignments${ym}`;
-  if (fullPath === '/api/assignments/create-group') return 'create_assignment_group';
+  if (fullPath === '/api/assignments/group' || fullPath === '/api/assignments/create-group')
+    return 'create_assignment_group';
   if (fullPath.includes('/unassign')) return 'unassign_member';
-  if (fullPath.includes('/assign-slot')) return 'assign_to_vacant_slot';
+  if (fullPath.endsWith('/assign') || fullPath.includes('/assign-slot'))
+    return 'assign_to_vacant_slot';
+  if (fullPath === '/api/assignments/by-date' && typeof req.query.date === 'string') {
+    return `delete_assignments_by_date (${req.query.date})`;
+  }
   if (fullPath.startsWith('/api/assignments/by-date/')) {
     const date = fullPath.split('/').pop() ?? '';
     return `delete_assignments_by_date (${date})`;
@@ -88,6 +94,20 @@ export function createHistoryController(historyService: HistoryService): Router 
     const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : 50;
     const entries = historyService.listSnapshots(limit);
     res.json({ entries });
+  });
+
+  router.get('/:id', (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid history id' });
+      return;
+    }
+    const detail = historyService.getSnapshotDetail(id);
+    if (!detail) {
+      res.status(404).json({ error: 'History snapshot not found' });
+      return;
+    }
+    res.json(detail);
   });
 
   router.post('/:id/restore', (req: Request, res: Response) => {
