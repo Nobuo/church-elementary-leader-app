@@ -10,18 +10,18 @@ export const FOUR_WEEK_SPAN_DAYS = 21;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface MemberDateFourWeekRepeat {
-  /** この日を含む任意の連続4週間（21日以内）における最大担当回数 */
+  /** この日を基準とした過去4週間（当日含む21日以内）の担当回数 */
   countIn4Weeks: number;
-  /** この日の前後21日以内にある他の担当日（YYYY-MM-DD、昇順） */
+  /** この日より前の過去21日以内にある担当日（YYYY-MM-DD、昇順・未来日は含まない） */
   nearbyDates: string[];
 }
 
 export interface FourWeekRepeatMemberSummary {
   memberId: string;
   memberName: string;
-  /** 表示月の担当を含む連続4週間での最大担当回数 */
+  /** 表示月の各担当日を基準とした過去4週間での最大担当回数 */
   maxCountIn4Weeks: number;
-  /** 表示月の担当と連続4週間内に重なる全担当日（YYYY-MM-DD、昇順） */
+  /** 表示月の該当担当日と、その過去4週間内に重なる過去の担当日（YYYY-MM-DD、昇順） */
   dates: string[];
 }
 
@@ -55,12 +55,13 @@ function parseIsoDayNumber(dateStr: string): number | null {
 }
 
 /**
- * 表示月の割り当てと前後月の割り当てを合わせて、
- * 月またぎも含む連続4週間（21日以内）に2回以上担当しているメンバー・日付を検出する。
+ * 表示月の割り当てと前月の割り当てを合わせて、
+ * 各担当日を基準に過去4週間（当日含む21日以内）に2回以上担当しているメンバー・日付を検出する。
+ * 基準日より未来の担当日（同月内の後日・翌月分など）はカウント・表示のいずれにも含めない。
  */
 export function analyzeFourWeekRepeats(
   currentMonthAssignments: AssignmentDto[],
-  adjacentAssignments: AssignmentDto[] = [],
+  priorAssignments: AssignmentDto[] = [],
 ): FourWeekRepeatAnalysis {
   const allDatesByMember = new Map<string, Set<string>>();
   const currentDatesByMember = new Map<string, Set<string>>();
@@ -97,7 +98,7 @@ export function analyzeFourWeekRepeats(
   }
 
   recordAll(currentMonthAssignments);
-  recordAll(adjacentAssignments);
+  recordAll(priorAssignments);
 
   const byMemberDate = new Map<string, MemberDateFourWeekRepeat>();
   const summary: FourWeekRepeatMemberSummary[] = [];
@@ -120,29 +121,16 @@ export function analyzeFourWeekRepeats(
       const idx = allDates.findIndex((entry) => entry.date === date);
       if (idx === -1) continue;
 
-      let countIn4Weeks = 1;
-      for (let start = 0; start <= idx; start++) {
-        if (allDates[idx].day - allDates[start].day > FOUR_WEEK_SPAN_DAYS) continue;
-        let end = idx;
-        while (
-          end + 1 < allDates.length &&
-          allDates[end + 1].day - allDates[start].day <= FOUR_WEEK_SPAN_DAYS
-        ) {
-          end++;
-        }
-        const windowCount = end - start + 1;
-        if (windowCount > countIn4Weeks) {
-          countIn4Weeks = windowCount;
-        }
-      }
+      const currentDay = allDates[idx].day;
+      // この担当日を基準とした過去4週間（21日前〜当日）の担当のみを対象とし、未来日は含めない
+      const pastWindowDates = allDates.filter(
+        (entry) => entry.day <= currentDay && currentDay - entry.day <= FOUR_WEEK_SPAN_DAYS,
+      );
+      const countIn4Weeks = pastWindowDates.length;
 
       if (countIn4Weeks >= 2) {
-        const currentDay = allDates[idx].day;
-        const nearbyDates = allDates
-          .filter(
-            (entry) =>
-              entry.date !== date && Math.abs(entry.day - currentDay) <= FOUR_WEEK_SPAN_DAYS,
-          )
+        const nearbyDates = pastWindowDates
+          .filter((entry) => entry.date !== date)
           .map((entry) => entry.date);
 
         byMemberDate.set(makeMemberDateKey(memberId, date), {

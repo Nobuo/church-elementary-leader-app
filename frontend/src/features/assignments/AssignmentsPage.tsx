@@ -60,7 +60,7 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
   const { confirm } = useConfirm();
 
   const [assignments, setAssignments] = useState<AssignmentDto[]>([]);
-  const [adjacentAssignments, setAdjacentAssignments] = useState<AssignmentDto[]>([]);
+  const [prevMonthAssignments, setPrevMonthAssignments] = useState<AssignmentDto[]>([]);
   const [scheduleMap, setScheduleMap] = useState<Record<string, ScheduleDto>>({});
   const [countsData, setCountsData] = useState<AssignmentCountsResult | null>(null);
   const [violations, setViolations] = useState<ConstraintViolation[]>([]);
@@ -73,21 +73,14 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
 
   const loadData = useCallback(async () => {
     const prev = getAdjacentMonth(calYear, month, -1);
-    const next = getAdjacentMonth(calYear, month, 1);
     const isValidApiYear = (y: number) => y >= 2000 && y <= 2100;
 
-    const [countsRes, schedulesRes, assignmentsRes, prevAssignmentsRes, nextAssignmentsRes] =
-      await Promise.allSettled([
-        api.getAssignmentCounts(fiscalYear),
-        api.listSchedules(calYear, month),
-        api.listAssignments(calYear, month),
-        isValidApiYear(prev.year)
-          ? api.listAssignments(prev.year, prev.month)
-          : Promise.resolve([]),
-        isValidApiYear(next.year)
-          ? api.listAssignments(next.year, next.month)
-          : Promise.resolve([]),
-      ]);
+    const [countsRes, schedulesRes, assignmentsRes, prevAssignmentsRes] = await Promise.allSettled([
+      api.getAssignmentCounts(fiscalYear),
+      api.listSchedules(calYear, month),
+      api.listAssignments(calYear, month),
+      isValidApiYear(prev.year) ? api.listAssignments(prev.year, prev.month) : Promise.resolve([]),
+    ]);
 
     if (countsRes.status === 'fulfilled') {
       setCountsData(countsRes.value);
@@ -109,10 +102,11 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
       setAssignments([]);
     }
 
-    const adjacent: AssignmentDto[] = [];
-    if (prevAssignmentsRes.status === 'fulfilled') adjacent.push(...prevAssignmentsRes.value);
-    if (nextAssignmentsRes.status === 'fulfilled') adjacent.push(...nextAssignmentsRes.value);
-    setAdjacentAssignments(adjacent);
+    if (prevAssignmentsRes.status === 'fulfilled') {
+      setPrevMonthAssignments(prevAssignmentsRes.value);
+    } else {
+      setPrevMonthAssignments([]);
+    }
   }, [fiscalYear, calYear, month]);
 
   useEffect(() => {
@@ -122,8 +116,8 @@ export function AssignmentsPage({ fiscalYear, month, refreshSignal }: Assignment
   }, [loadData, refreshSignal]);
 
   const fourWeekRepeats = useMemo(
-    () => analyzeFourWeekRepeats(assignments, adjacentAssignments),
-    [assignments, adjacentAssignments],
+    () => analyzeFourWeekRepeats(assignments, prevMonthAssignments),
+    [assignments, prevMonthAssignments],
   );
 
   const activeFocusedMemberId = useMemo(() => {
