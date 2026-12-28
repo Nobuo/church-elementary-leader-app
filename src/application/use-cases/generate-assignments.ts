@@ -20,6 +20,7 @@ import { MemberType } from '@domain/value-objects/member-type';
 import { GradeGroup } from '@domain/value-objects/grade-group';
 import { Schedule } from '@domain/entities/schedule';
 import { getFiscalYear } from '@domain/value-objects/fiscal-year';
+import { getMonthEndDateString } from '@shared/date';
 import {
   ConstraintViolation,
   ViolationType,
@@ -101,18 +102,21 @@ export function generateMonthlyAssignments(
   }
 
   const fiscalYear = getFiscalYear(new Date(year, month - 1, 1));
+  const targetMonthEnd = getMonthEndDateString(year, month);
 
-  // 回数計算のため既存の割り当てをすべて取得する
+  // 公平ローテーションと回数計算の基準には、対象月より前の過去実績および当月の確定済み割り当てのみを使用する
+  // （対象月より未来の割り当ては基準に含めない）
   const allFiscalYearSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
-  const otherScheduleIds = allFiscalYearSchedules
+  const priorAndCurrentSchedules = allFiscalYearSchedules.filter((s) => s.date <= targetMonthEnd);
+  const otherScheduleIds = priorAndCurrentSchedules
     .filter((s) => !allScheduleIds.includes(s.id))
     .map((s) => s.id);
   const otherMonthAssignments = assignmentRepo.findByScheduleIds(otherScheduleIds);
 
-  // 他月の割り当てと当月の確定済み割り当ての両方を含める
+  // 過去実績（および生成期間内の先行月）と当月の確定済み割り当てを含める
   const existingAssignmentsAll = [...otherMonthAssignments, ...existingMonthAssignments];
 
-  // 既存の割り当て全体から回数マップを作る
+  // 過去実績＋計画内カウントから回数マップを作る
   const countMap = new Map<MemberId, number>();
   for (const m of members) {
     countMap.set(m.id, 0);
@@ -129,7 +133,7 @@ export function generateMonthlyAssignments(
     members,
     existingAssignmentsAll,
     countMap,
-    allFiscalYearSchedules,
+    priorAndCurrentSchedules,
   );
 
   // 生成後に割り当て回数過多を確認する
@@ -148,7 +152,7 @@ export function generateMonthlyAssignments(
 
   const otherScheduleIdsWithAssignments = new Set(existingAssignmentsAll.map((a) => a.scheduleId));
   const newlyAssignedScheduleIds = new Set(assignments.map((a) => a.scheduleId));
-  const assignedSundays = allFiscalYearSchedules.filter(
+  const assignedSundays = priorAndCurrentSchedules.filter(
     (s) =>
       !s.isExcluded &&
       (otherScheduleIdsWithAssignments.has(s.id) || newlyAssignedScheduleIds.has(s.id)),

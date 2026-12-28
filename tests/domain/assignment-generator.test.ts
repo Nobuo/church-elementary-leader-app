@@ -2092,5 +2092,57 @@ describe('generateAssignments', () => {
       expect(skipViolations[0].messageKey).toBe('violations.rotationSkip');
       expect(skipViolations[0].messageParams.name).toBe('BOTH-Used');
     });
+
+    it('ignores future-month assignments when evaluating adjacent-month and recent rotation baseline', () => {
+      const m1 = makeMember('FutureAssigned', {
+        gender: Gender.MALE,
+        language: Language.BOTH,
+        gradeGroup: GradeGroup.UPPER,
+      });
+      const m2 = makeMember('DecAssigned', {
+        gender: Gender.MALE,
+        language: Language.BOTH,
+        gradeGroup: GradeGroup.UPPER,
+      });
+      const partner = makeMember('LowerPartner', {
+        gender: Gender.FEMALE,
+        language: Language.JAPANESE,
+        gradeGroup: GradeGroup.LOWER,
+      });
+      const helper = makeMember('LowerEn', {
+        gender: Gender.MALE,
+        language: Language.ENGLISH,
+        gradeGroup: GradeGroup.LOWER,
+      });
+
+      const decSched = makeSchedule('2026-12-13');
+      const janSched = makeSchedule('2027-01-17');
+      const febSched = makeSchedule('2027-02-07');
+
+      // m2 は過去（12月）に担当済み、m1 は未来（2月）のみに入っている状態
+      const decAssign = Assignment.create(decSched.id, 1, [m2.id, partner.id, helper.id]);
+      const febAssign = Assignment.create(febSched.id, 1, [m1.id, partner.id, helper.id]);
+
+      // m1 と m2 の過去実績カウントは m1=0, m2=1（未来の2月分は含めない）
+      const counts = new Map<MemberId, number>([
+        [m1.id, 0],
+        [m2.id, 1],
+        [partner.id, 1],
+        [helper.id, 1],
+      ]);
+
+      // 3人合同日（m1 or m2 + partner + helper）を生成: 未来の2月に入っているだけの m1 が優先されるべき
+      const { assignments } = generateAssignments(
+        [janSched],
+        [m1, m2, partner, helper],
+        [decAssign, febAssign],
+        counts,
+        [decSched, janSched, febSched],
+      );
+
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0].containsMember(m1.id)).toBe(true);
+      expect(assignments[0].containsMember(m2.id)).toBe(false);
+    });
   });
 });

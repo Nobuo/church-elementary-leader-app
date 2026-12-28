@@ -215,5 +215,68 @@ describe('getAssignmentCounts', () => {
       // s1 だけが有効かつ未割り当てで、s2 は除外済み
       expect(result.unassignedWeeks).toBe(1);
     });
+
+    it('excludes future schedules and assignments after maxDate', () => {
+      const m1 = makeMember('Alice');
+      const m2 = makeMember('Bob');
+      const pastSched = makeSchedule('2026-12-20');
+      const todaySched = makeSchedule('2026-12-27');
+      const futureSched = makeSchedule('2027-01-10');
+      const futureUnassigned = makeSchedule('2027-01-17');
+
+      const aPast = Assignment.create(pastSched.id, 1, [m1.id, m2.id]);
+      const aToday = Assignment.create(todaySched.id, 1, [m1.id, m2.id]);
+      const aFuture = Assignment.create(futureSched.id, 1, [m2.id, m1.id]);
+
+      const mockRepo: AssignmentRepository = {
+        ...createAssignmentRepoWithScheduleData(new Map(), [aPast, aToday, aFuture]),
+        countAllByFiscalYear: (_fy: number, maxDate?: string) => {
+          const all = [
+            { date: pastSched.date, a: aPast },
+            { date: todaySched.date, a: aToday },
+            { date: futureSched.date, a: aFuture },
+          ].filter((x) => !maxDate || x.date <= maxDate);
+          const map = new Map<MemberId, number>();
+          for (const { a } of all) {
+            for (const mid of a.memberIds) map.set(mid, (map.get(mid) ?? 0) + 1);
+          }
+          return map;
+        },
+      };
+
+      const schedRepo = createMockScheduleRepo([
+        pastSched,
+        todaySched,
+        futureSched,
+        futureUnassigned,
+      ]);
+
+      // maxDate = 2026-12-27 → 未来分 (2027-01-10, 2027-01-17) は回数・担当日・未割当週のいずれにも含めない
+      const pastOnly = getAssignmentCounts(
+        2026,
+        createMockMemberRepo([m1, m2]),
+        mockRepo,
+        schedRepo,
+        {
+          maxDate: '2026-12-27',
+        },
+      );
+      expect(pastOnly.members.find((m) => m.id === m1.id)?.count).toBe(2);
+      expect(
+        pastOnly.members.find((m) => m.id === m1.id)?.assignedDates?.map((d) => d.date),
+      ).toEqual(['2026-12-20', '2026-12-27']);
+      expect(pastOnly.unassignedWeeks).toBe(0);
+
+      // maxDate = null → 未来分も含める
+      const withFuture = getAssignmentCounts(
+        2026,
+        createMockMemberRepo([m1, m2]),
+        mockRepo,
+        schedRepo,
+        { maxDate: null },
+      );
+      expect(withFuture.members.find((m) => m.id === m1.id)?.count).toBe(3);
+      expect(withFuture.unassignedWeeks).toBe(1);
+    });
   });
 });

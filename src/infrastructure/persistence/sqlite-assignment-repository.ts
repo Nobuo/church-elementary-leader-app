@@ -91,7 +91,17 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
     return rows.map(rowToAssignment);
   }
 
-  countByMember(memberId: MemberId, fiscalYear: number): number {
+  countByMember(memberId: MemberId, fiscalYear: number, maxDate?: string): number {
+    if (maxDate) {
+      const row = this.db
+        .prepare(
+          `SELECT COUNT(*) as count FROM assignments a
+       JOIN schedules s ON a.schedule_id = s.id
+       WHERE (a.member_id_1 = ? OR a.member_id_2 = ? OR a.member_id_3 = ? OR a.member_id_4 = ?) AND s.year = ? AND s.date <= ?`,
+        )
+        .get(memberId, memberId, memberId, memberId, fiscalYear, maxDate) as { count: number };
+      return row.count;
+    }
     const row = this.db
       .prepare(
         `SELECT COUNT(*) as count FROM assignments a
@@ -102,10 +112,40 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
     return row.count;
   }
 
-  countAllByFiscalYear(fiscalYear: number): Map<MemberId, number> {
-    const rows = this.db
-      .prepare(
-        `SELECT member_id, COUNT(*) as count FROM (
+  countAllByFiscalYear(fiscalYear: number, maxDate?: string): Map<MemberId, number> {
+    const rows = maxDate
+      ? (this.db
+          .prepare(
+            `SELECT member_id, COUNT(*) as count FROM (
+          SELECT a.member_id_1 as member_id FROM assignments a
+          JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND s.date <= ? AND a.member_id_1 IS NOT NULL
+          UNION ALL
+          SELECT a.member_id_2 as member_id FROM assignments a
+          JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND s.date <= ? AND a.member_id_2 IS NOT NULL
+          UNION ALL
+          SELECT a.member_id_3 as member_id FROM assignments a
+          JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND s.date <= ? AND a.member_id_3 IS NOT NULL
+          UNION ALL
+          SELECT a.member_id_4 as member_id FROM assignments a
+          JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND s.date <= ? AND a.member_id_4 IS NOT NULL
+        ) GROUP BY member_id`,
+          )
+          .all(
+            fiscalYear,
+            maxDate,
+            fiscalYear,
+            maxDate,
+            fiscalYear,
+            maxDate,
+            fiscalYear,
+            maxDate,
+          ) as {
+          member_id: string;
+          count: number;
+        }[])
+      : (this.db
+          .prepare(
+            `SELECT member_id, COUNT(*) as count FROM (
           SELECT a.member_id_1 as member_id FROM assignments a
           JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND a.member_id_1 IS NOT NULL
           UNION ALL
@@ -118,11 +158,11 @@ export class SqliteAssignmentRepository implements AssignmentRepository {
           SELECT a.member_id_4 as member_id FROM assignments a
           JOIN schedules s ON a.schedule_id = s.id WHERE s.year = ? AND a.member_id_4 IS NOT NULL
         ) GROUP BY member_id`,
-      )
-      .all(fiscalYear, fiscalYear, fiscalYear, fiscalYear) as {
-      member_id: string;
-      count: number;
-    }[];
+          )
+          .all(fiscalYear, fiscalYear, fiscalYear, fiscalYear) as {
+          member_id: string;
+          count: number;
+        }[]);
     const map = new Map<MemberId, number>();
     for (const row of rows) {
       map.set(asMemberId(row.member_id), row.count);

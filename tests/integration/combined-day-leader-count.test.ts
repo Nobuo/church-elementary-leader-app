@@ -146,7 +146,7 @@ describe('合同日・イベント日のリーダー人数（3人 / 4人）切�
     expect(finalGroups[0].vacantSlots).toBe(0);
 
     const countsRes = await t.request
-      .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+      .get(`/api/assignments/counts?fiscalYear=${testYear}&includeFuture=true`)
       .expect(200);
     const fourthCount = countsRes.body.members.find((m: { id: string }) => m.id === fourth.id);
     expect(fourthCount.count).toBeGreaterThanOrEqual(1);

@@ -15,6 +15,7 @@ import {
 import { Language } from '@domain/value-objects/language';
 import { GradeGroup } from '@domain/value-objects/grade-group';
 import { getFiscalYear } from '@domain/value-objects/fiscal-year';
+import { getTodayDateString } from '@shared/date';
 
 export interface CandidateQuery {
   date: string;
@@ -42,6 +43,7 @@ export function getAssignmentCandidates(
   memberRepo: MemberRepository,
   scheduleRepo: ScheduleRepository,
   assignmentRepo: AssignmentRepository,
+  asOfDate?: string,
 ): AssignmentCandidateDto[] {
   const { date, excludeIds, partnerIds, role, includeNonRecommended } = query;
 
@@ -72,7 +74,8 @@ export function getAssignmentCandidates(
     scheduleDateMap.set(s.id, s.date);
   }
 
-  const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear);
+  const cutoffDate = asOfDate ?? getTodayDateString();
+  const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear, cutoffDate);
   const autoAssignMembers = activeMembers.filter((m) => !m.excludeFromAutoAssign);
   const activeCounts = autoAssignMembers.map((m) => countMap.get(m.id) ?? 0);
   const avgCount =

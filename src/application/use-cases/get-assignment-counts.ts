@@ -1,6 +1,7 @@
 import { MemberRepository } from '@domain/repositories/member-repository';
 import { AssignmentRepository } from '@domain/repositories/assignment-repository';
 import { ScheduleRepository } from '@domain/repositories/schedule-repository';
+import { getTodayDateString } from '@shared/date';
 
 export interface AssignmentCountDto {
   id: string;
@@ -23,22 +24,31 @@ export interface AssignmentCountsResult {
   unassignedWeeks: number;
 }
 
+export interface GetAssignmentCountsOptions {
+  /** 集計の上限日（YYYY-MM-DD）。未指定時は今日（未来分を除外）。null 指定時は未来分も含める。 */
+  maxDate?: string | null;
+}
+
 export function getAssignmentCounts(
   fiscalYear: number,
   memberRepo: MemberRepository,
   assignmentRepo: AssignmentRepository,
   scheduleRepo?: ScheduleRepository,
+  options?: GetAssignmentCountsOptions,
 ): AssignmentCountsResult {
+  const cutoffDate = options?.maxDate === undefined ? getTodayDateString() : options.maxDate;
   const members = memberRepo.findAll(false);
-  const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear);
+  const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear, cutoffDate ?? undefined);
 
-  // Gather specific assignment dates for each member
+  // Gather specific assignment dates for each member (up to cutoffDate)
   let unassignedWeeks = 0;
   const memberDatesMap = new Map<string, { date: string; groupNumber: number }[]>();
 
   if (scheduleRepo) {
     const allSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
-    const activeSchedules = allSchedules.filter((s) => !s.isExcluded);
+    const activeSchedules = allSchedules.filter(
+      (s) => !s.isExcluded && (cutoffDate === null || s.date <= cutoffDate),
+    );
     const activeScheduleIds = activeSchedules.map((s) => s.id);
     const allAssignments = assignmentRepo.findByScheduleIds(activeScheduleIds);
 

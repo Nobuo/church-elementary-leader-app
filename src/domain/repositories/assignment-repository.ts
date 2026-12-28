@@ -7,8 +7,8 @@ export interface AssignmentRepository {
   findByScheduleId(scheduleId: ScheduleId): Assignment[];
   findByScheduleIds(scheduleIds: ScheduleId[]): Assignment[];
   findByMemberAndFiscalYear(memberId: MemberId, fiscalYear: number): Assignment[];
-  countByMember(memberId: MemberId, fiscalYear: number): number;
-  countAllByFiscalYear(fiscalYear: number): Map<MemberId, number>;
+  countByMember(memberId: MemberId, fiscalYear: number, maxDate?: string): number;
+  countAllByFiscalYear(fiscalYear: number, maxDate?: string): Map<MemberId, number>;
   deleteById(id: AssignmentId): void;
   deleteByScheduleId(scheduleId: ScheduleId): void;
   deleteByScheduleIds(scheduleIds: ScheduleId[]): void;

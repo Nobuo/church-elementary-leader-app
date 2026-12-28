@@ -100,7 +100,7 @@ describe('Yearly Combination Verification', () => {
 
     // === フェーズ3: 初回生成を検証 ===
     const initialCounts = await t.request
-      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}`)
+      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}&includeFuture=true`)
       .expect(200);
 
     const initialCountData = initialCounts.body;
@@ -143,7 +143,7 @@ describe('Yearly Combination Verification', () => {
 
     // === フェーズ5: 再生成後の回数を取得 ===
     const regenCounts = await t.request
-      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}`)
+      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}&includeFuture=true`)
       .expect(200);
 
     const regenCountData = regenCounts.body;
@@ -176,7 +176,7 @@ describe('Yearly Combination Verification', () => {
     }
 
     const thirdCounts = await t.request
-      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}`)
+      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}&includeFuture=true`)
       .expect(200);
 
     // ==============================
@@ -604,7 +604,7 @@ describe('Yearly Combination Verification', () => {
 
     // 6. 分布の公平性
     const counts = await t.request
-      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}`)
+      .get(`/api/assignments/counts?fiscalYear=${fiscalYear}&includeFuture=true`)
       .expect(200);
 
     const diff = counts.body.summary.max.count - counts.body.summary.min.count;
