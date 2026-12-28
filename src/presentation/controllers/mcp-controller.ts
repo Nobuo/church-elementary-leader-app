@@ -167,12 +167,17 @@ const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'get_assignment_counts',
-    description: 'Get fiscal-year assignment counts summary and per-member breakdown.',
+    description:
+      'Get fiscal-year assignment counts summary and per-member breakdown (past and today only by default; excludes future dates unless includeFuture=true).',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         fiscalYear: { type: 'integer', minimum: 2000, maximum: 2100 },
+        includeFuture: {
+          type: 'boolean',
+          description: 'Include future scheduled assignments (default: false)',
+        },
       },
       required: ['fiscalYear'],
     },
@@ -779,7 +784,12 @@ function executeTool(
       if (!Number.isInteger(fiscalYear) || !isValidYear(fiscalYear)) {
         return toolError('fiscalYear must be an integer between 2000 and 2100');
       }
-      return toolSuccess(getAssignmentCounts(fiscalYear, memberRepo, assignmentRepo, scheduleRepo));
+      const includeFuture = args.includeFuture === true;
+      return toolSuccess(
+        getAssignmentCounts(fiscalYear, memberRepo, assignmentRepo, scheduleRepo, {
+          maxDate: includeFuture ? null : undefined,
+        }),
+      );
     }
 
     case 'list_assignment_candidates': {

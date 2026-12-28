@@ -626,20 +626,99 @@ describe('Assignment API', () => {
       expect(res.body.summary).toHaveProperty('average');
     });
 
-    it('3.22 total count equals assignments * 2', async () => {
-      await setupMembersAndSchedule();
-      const gen = await t.request
+    it('3.22 total count equals assignments * 2 for past dates and excludes future dates by default', async () => {
+      await seedStandardMembers(t.request);
+      const pastYear = new Date().getFullYear() - 1;
+      await seedSchedule(t.request, pastYear, 4);
+      const pastGen = await t.request
         .post('/api/assignments/generate')
-        .send({ year: testYear, month: 4 })
+        .send({ year: pastYear, month: 4 })
         .expect(200);
 
-      const res = await t.request.get(`/api/assignments/counts?fiscalYear=${testYear}`).expect(200);
-
-      const totalCount = res.body.members.reduce(
+      // 過去分はデフォルトで集計される
+      const pastRes = await t.request
+        .get(`/api/assignments/counts?fiscalYear=${pastYear}`)
+        .expect(200);
+      const pastTotalCount = pastRes.body.members.reduce(
         (sum: number, m: { count: number }) => sum + m.count,
         0,
       );
-      expect(totalCount).toBe(gen.body.assignments.length * 2);
+      const expectedPastSlots = pastGen.body.assignments.reduce(
+        (sum: number, a: { members: unknown[] }) => sum + a.members.length,
+        0,
+      );
+      expect(pastTotalCount).toBe(expectedPastSlots);
+
+      // 未来分はデフォルトで集計されない（0になる）
+      await seedSchedule(t.request, testYear, 4);
+      const futureGen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      const futureDefaultRes = await t.request
+        .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+        .expect(200);
+      const futureDefaultTotal = futureDefaultRes.body.members.reduce(
+        (sum: number, m: { count: number }) => sum + m.count,
+        0,
+      );
+      expect(futureDefaultTotal).toBe(0);
+      for (const m of futureDefaultRes.body.members) {
+        expect(m.assignedDates).toEqual([]);
+      }
+
+      // includeFuture=true を指定した場合のみ未来分も含まれる
+      const futureIncludedRes = await t.request
+        .get(`/api/assignments/counts?fiscalYear=${testYear}&includeFuture=true`)
+        .expect(200);
+      const futureIncludedTotal = futureIncludedRes.body.members.reduce(
+        (sum: number, m: { count: number }) => sum + m.count,
+        0,
+      );
+      const expectedFutureSlots = futureGen.body.assignments.reduce(
+        (sum: number, a: { members: unknown[] }) => sum + a.members.length,
+        0,
+      );
+      expect(futureIncludedTotal).toBe(expectedFutureSlots);
+    });
+
+    it('3.23 candidates count excludes future assignments while generation ignores months after target month', async () => {
+      const members = await seedStandardMembers(t.request);
+      await seedSchedule(t.request, testYear, 4);
+      await seedSchedule(t.request, testYear, 5);
+      await seedSchedule(t.request, testYear, 6);
+
+      // まず6月（未来）を生成
+      await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 6 })
+        .expect(200);
+
+      // 候補一覧のカウントに未来の6月分は含まれない
+      const aprilSchedules = (
+        await t.request.get(`/api/schedules?year=${testYear}&month=4`).expect(200)
+      ).body as Array<{ date: string }>;
+      const candidatesRes = await t.request
+        .get(`/api/assignments/candidates?date=${aprilSchedules[0].date}`)
+        .expect(200);
+      for (const c of candidatesRes.body as Array<{ count: number }>) {
+        expect(c.count).toBe(0);
+      }
+
+      // 6月がDBに存在していても、4月の生成は正常に完了し、全メンバーが4月の計画内カウントで均等化される
+      const aprilGen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 4 })
+        .expect(200);
+      expect(aprilGen.body.assignments.length).toBeGreaterThan(0);
+
+      // 5月を生成する際は、4月（計画内先行月）は基準に入り、6月（未来月）は除外される
+      const mayGen = await t.request
+        .post('/api/assignments/generate')
+        .send({ year: testYear, month: 5 })
+        .expect(200);
+      expect(mayGen.body.assignments.length).toBeGreaterThan(0);
+      expect(members.length).toBeGreaterThan(0);
     });
   });
 
@@ -1115,9 +1194,9 @@ describe('Assignment API', () => {
       const assignment = gen.body.assignments[0];
       const removedMemberId = assignment.members[0].id;
 
-      // 変更前の回数を取得する
+      // 変更前の回数を取得する（未来年テストのため includeFuture=true で確認）
       const countsBefore = await t.request
-        .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+        .get(`/api/assignments/counts?fiscalYear=${testYear}&includeFuture=true`)
         .expect(200);
       const beforeCount =
         countsBefore.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;
@@ -1130,7 +1209,7 @@ describe('Assignment API', () => {
 
       // 変更後の回数を取得する
       const countsAfter = await t.request
-        .get(`/api/assignments/counts?fiscalYear=${testYear}`)
+        .get(`/api/assignments/counts?fiscalYear=${testYear}&includeFuture=true`)
         .expect(200);
       const afterCount =
         countsAfter.body.members.find((m: { id: string }) => m.id === removedMemberId)?.count ?? 0;

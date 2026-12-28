@@ -661,7 +661,18 @@ private struct AssignmentCountsSheet: View {
         NavigationStack {
             List {
                 if let counts {
-                    Section(isJapanese ? String(format: "%d年度 サマリー", counts.fiscalYear) : String(format: "FY %d Summary", counts.fiscalYear)) {
+                    Section(
+                        header: Text(
+                            isJapanese
+                                ? String(format: "%d年度 サマリー", counts.fiscalYear)
+                                : String(format: "FY %d Summary", counts.fiscalYear)
+                        ),
+                        footer: Text(
+                            isJapanese
+                                ? "本日までの実績のみ集計しています（未来の予定は含みません）。"
+                                : "Includes past and today's assignments only (future dates excluded)."
+                        )
+                    ) {
                         LabeledContent(isJapanese ? "平均回数" : "Average", value: String(format: "%.1f", counts.summary.average))
                         LabeledContent(isJapanese ? "最多" : "Max", value: "\(counts.summary.max.memberName) (\(counts.summary.max.count))")
                         LabeledContent(isJapanese ? "最少" : "Min", value: "\(counts.summary.min.memberName) (\(counts.summary.min.count))")

@@ -104,12 +104,14 @@ function buildPoolBalanceContext(
       if (assignedMonthIndex === null) continue;
 
       const monthDiff = targetMonthIndex - assignedMonthIndex;
+      // 対象月より未来の割り当ては過去実績・ローテーション基準に含めない
+      if (monthDiff < 0) continue;
       if (monthDiff === 0) {
         for (const mid of assignment.memberIds) {
           sameMonthAssigned.add(mid);
         }
       }
-      if (Math.abs(monthDiff) === 1) {
+      if (monthDiff === 1) {
         for (const mid of assignment.memberIds) {
           adjacentMonthAssigned.add(mid);
         }

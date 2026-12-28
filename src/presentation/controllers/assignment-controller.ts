@@ -240,7 +240,17 @@ export function createAssignmentController(
       res.status(400).json({ error: 'fiscalYear must be between 2000 and 2100' });
       return;
     }
-    res.json(getAssignmentCounts(fiscalYear, memberRepo, assignmentRepo, scheduleRepo));
+    const includeFuture = req.query.includeFuture === 'true';
+    const asOfDate = typeof req.query.asOfDate === 'string' ? req.query.asOfDate : undefined;
+    if (asOfDate !== undefined && !isValidDateString(asOfDate)) {
+      res.status(400).json({ error: 'Invalid asOfDate format' });
+      return;
+    }
+    res.json(
+      getAssignmentCounts(fiscalYear, memberRepo, assignmentRepo, scheduleRepo, {
+        maxDate: includeFuture ? null : asOfDate,
+      }),
+    );
   });
 
   router.get('/export/csv', (req: Request, res: Response) => {
