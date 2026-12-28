@@ -14,6 +14,7 @@ interface ScheduleDetailDialogProps {
   onToggleEbt: (id: string) => Promise<void>;
   onToggleSplitClass: (id: string) => Promise<void>;
   onSaveEventName: (id: string, ja: string, en: string) => Promise<void>;
+  onSaveNote: (id: string, ja: string, en: string) => Promise<void>;
   onChangeSplitType: (id: string, splitType: SplitType) => Promise<void>;
   onChangeLeaderCount: (id: string, leaderCount: LeaderCount) => Promise<void>;
 }
@@ -26,32 +27,47 @@ export function ScheduleDetailDialog({
   onToggleEbt,
   onToggleSplitClass,
   onSaveEventName,
+  onSaveNote,
   onChangeSplitType,
   onChangeLeaderCount,
 }: ScheduleDetailDialogProps) {
   const { lang, t } = useI18n();
   const [eventNameJa, setEventNameJa] = useState('');
   const [eventNameEn, setEventNameEn] = useState('');
-  const [savingName, setSavingName] = useState(false);
+  const [noteJa, setNoteJa] = useState('');
+  const [noteEn, setNoteEn] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!schedule) return;
     setEventNameJa(schedule.eventNameJa ?? '');
     setEventNameEn(schedule.eventNameEn ?? '');
+    setNoteJa(schedule.noteJa ?? '');
+    setNoteEn(schedule.noteEn ?? '');
   }, [schedule]);
 
   const dateLabel = schedule ? formatSundayLabel(schedule.date, lang) : '';
   const nameDirty =
     schedule !== null &&
+    schedule.isEvent &&
+    !schedule.isExcluded &&
     (eventNameJa !== (schedule.eventNameJa ?? '') || eventNameEn !== (schedule.eventNameEn ?? ''));
+  const noteDirty =
+    schedule !== null && (noteJa !== (schedule.noteJa ?? '') || noteEn !== (schedule.noteEn ?? ''));
+  const hasChanges = nameDirty || noteDirty;
 
-  const handleSaveName = async () => {
-    if (!schedule || !nameDirty) return;
-    setSavingName(true);
+  const handleSave = async () => {
+    if (!schedule || !hasChanges) return;
+    setSaving(true);
     try {
-      await onSaveEventName(schedule.id, eventNameJa, eventNameEn);
+      if (nameDirty) {
+        await onSaveEventName(schedule.id, eventNameJa, eventNameEn);
+      }
+      if (noteDirty) {
+        await onSaveNote(schedule.id, noteJa, noteEn);
+      }
     } finally {
-      setSavingName(false);
+      setSaving(false);
     }
   };
 
@@ -73,8 +89,13 @@ export function ScheduleDetailDialog({
           <Button variant="outline" onClick={onClose}>
             {t('close')}
           </Button>
-          {schedule && schedule.isEvent && !schedule.isExcluded && nameDirty && (
-            <Button variant="primary" disabled={savingName} onClick={handleSaveName}>
+          {schedule && hasChanges && (
+            <Button
+              id="btn-save-schedule-detail"
+              variant="primary"
+              disabled={saving}
+              onClick={handleSave}
+            >
               {t('save')}
             </Button>
           )}
@@ -224,6 +245,44 @@ export function ScheduleDetailDialog({
               )}
             </>
           )}
+
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="text-xs font-semibold text-slate-700">{t('scheduleNoteSection')}</div>
+            <div>
+              <label
+                htmlFor="detail-note-ja"
+                className="mb-1 block text-xs font-medium text-slate-600"
+              >
+                {t('scheduleNoteJaLabel')}
+              </label>
+              <textarea
+                id="detail-note-ja"
+                rows={2}
+                maxLength={300}
+                value={noteJa}
+                onChange={(e) => setNoteJa(e.target.value)}
+                placeholder={t('scheduleNotePlaceholderJa')}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="detail-note-en"
+                className="mb-1 block text-xs font-medium text-slate-600"
+              >
+                {t('scheduleNoteEnLabel')}
+              </label>
+              <textarea
+                id="detail-note-en"
+                rows={2}
+                maxLength={300}
+                value={noteEn}
+                onChange={(e) => setNoteEn(e.target.value)}
+                placeholder={t('scheduleNotePlaceholderEn')}
+                className={fieldClass}
+              />
+            </div>
+          </div>
         </div>
       )}
     </Dialog>

@@ -220,6 +220,18 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(empty.localizedRangeSummary(isJapanese: true), "選択した期間に割り当てがありません")
     }
 
+    func testScheduleDTODecodesNotesAndFallsBackAcrossLanguages() throws {
+        let withNote = #"{"id":"s1","date":"2027-01-31","isExcluded":false,"isEvent":false,"isEbt":false,"isSplitClass":false,"splitType":null,"eventNameJa":null,"eventNameEn":null,"noteJa":"献血サンデーでサブホールが使えない","noteEn":null,"leaderCount":3,"year":2026}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(ScheduleDTO.self, from: withNote)
+        XCTAssertEqual(decoded.localizedNote(isJapanese: true), "献血サンデーでサブホールが使えない")
+        XCTAssertEqual(decoded.localizedNote(isJapanese: false), "献血サンデーでサブホールが使えない")
+
+        let legacyWithoutNotes = #"{"id":"s2","date":"2027-01-24","isExcluded":false,"isEvent":false,"isEbt":true,"isSplitClass":true,"splitType":"senior_discussion","eventNameJa":null,"eventNameEn":null,"leaderCount":3,"year":2026}"#.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(ScheduleDTO.self, from: legacyWithoutNotes)
+        XCTAssertNil(decodedLegacy.noteJa)
+        XCTAssertNil(decodedLegacy.localizedNote(isJapanese: true))
+    }
+
     func testNormalizeEndpointURLAppendsMissingMcpPathAndValidates() throws {
         XCTAssertEqual(
             try MCPClient.normalizeEndpointURL(from: "http://100.91.83.26:3456").absoluteString,

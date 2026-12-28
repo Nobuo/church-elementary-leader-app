@@ -21,6 +21,7 @@ import {
   updateSplitType,
   updateLeaderCount,
   setEventName,
+  setScheduleNote,
   listSchedules,
 } from '@application/use-cases/generate-monthly-schedule';
 import {
@@ -470,6 +471,22 @@ const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'set_schedule_note',
+    description:
+      'Set or clear per-date Japanese/English memo note on a schedule (separate from event name; included in LINE export).',
+    annotations: WRITE_IDEMPOTENT,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        noteJa: { type: ['string', 'null'] },
+        noteEn: { type: ['string', 'null'] },
+        ...REASON_PROPERTY,
+      },
+      required: ['id'],
+    },
+  },
+  {
     name: 'update_schedule_split_type',
     description: 'Update split class type (standard or senior_discussion) on a schedule.',
     annotations: WRITE_IDEMPOTENT,
@@ -632,6 +649,7 @@ const MCP_MUTATING_TOOLS = new Set([
   'toggle_schedule_flag',
   'set_schedule_flag',
   'set_schedule_event_name',
+  'set_schedule_note',
   'update_schedule_split_type',
   'update_schedule_leader_count',
   'generate_monthly_assignments',
@@ -1106,6 +1124,17 @@ function executeTool(
           ? args.eventNameEn.trim()
           : null;
       const result = setEventName(id, nameJa, nameEn, scheduleRepo);
+      return result.ok ? toolSuccess(result.value) : toolError(result.error);
+    }
+
+    case 'set_schedule_note': {
+      const id = typeof args.id === 'string' ? args.id : '';
+      if (!id) return toolError('id is required');
+      const rawJa = args.noteJa !== undefined ? args.noteJa : args.note;
+      const noteJa = typeof rawJa === 'string' && rawJa.trim() !== '' ? rawJa.trim() : null;
+      const noteEn =
+        typeof args.noteEn === 'string' && args.noteEn.trim() !== '' ? args.noteEn.trim() : null;
+      const result = setScheduleNote(id, noteJa, noteEn, scheduleRepo);
       return result.ok ? toolSuccess(result.value) : toolError(result.error);
     }
 

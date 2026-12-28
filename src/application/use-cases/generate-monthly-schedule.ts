@@ -13,6 +13,8 @@ export interface ScheduleDto {
   splitType: SplitType | null;
   eventNameJa: string | null;
   eventNameEn: string | null;
+  noteJa: string | null;
+  noteEn: string | null;
   leaderCount: LeaderCount;
   year: number;
 }
@@ -28,6 +30,8 @@ function toScheduleDto(s: Schedule): ScheduleDto {
     splitType: s.splitType,
     eventNameJa: s.eventNameJa,
     eventNameEn: s.eventNameEn,
+    noteJa: s.noteJa,
+    noteEn: s.noteEn,
     leaderCount: s.leaderCount,
     year: s.year,
   };
@@ -236,6 +240,28 @@ export function setEventName(
   }
 
   const updated = schedule.setEventName(eventNameJa, eventNameEn);
+  scheduleRepo.save(updated);
+  return ok(toScheduleDto(updated));
+}
+
+export function setScheduleNote(
+  scheduleId: string,
+  noteJa: string | null,
+  noteEn: string | null,
+  scheduleRepo: ScheduleRepository,
+): Result<ScheduleDto> {
+  const schedule = scheduleRepo.findById(asScheduleId(scheduleId));
+  if (!schedule) return { ok: false, error: 'Schedule not found' };
+
+  const MAX_LENGTH = 300;
+  if (noteJa && noteJa.length > MAX_LENGTH) {
+    return { ok: false, error: 'noteJa must be 300 characters or less' };
+  }
+  if (noteEn && noteEn.length > MAX_LENGTH) {
+    return { ok: false, error: 'noteEn must be 300 characters or less' };
+  }
+
+  const updated = schedule.setNote(noteJa, noteEn);
   scheduleRepo.save(updated);
   return ok(toScheduleDto(updated));
 }

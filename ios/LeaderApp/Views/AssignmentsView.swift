@@ -157,14 +157,23 @@ struct AssignmentsView: View {
     private func dateHeader(_ date: String) -> some View {
         let sched = state.schedules.first(where: { $0.date == date })
         let eventName = state.isJapanese ? sched?.eventNameJa : sched?.eventNameEn
-        return HStack {
-            Text(date).font(.subheadline.bold())
-            if let eventName, !eventName.isEmpty {
-                Text("・\(eventName)").font(.caption).foregroundStyle(.secondary)
+        let note = sched?.localizedNote(isJapanese: state.isJapanese)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(date).font(.subheadline.bold())
+                if let eventName, !eventName.isEmpty {
+                    Text("・\(eventName)").font(.caption).foregroundStyle(.secondary)
+                }
+                if sched?.isEbt == true {
+                    Text("EBT").font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.purple.opacity(0.15)).clipShape(Capsule())
+                }
             }
-            if sched?.isEbt == true {
-                Text("EBT").font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.purple.opacity(0.15)).clipShape(Capsule())
+            if let note {
+                Text("📝 \(note)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textCase(nil)
             }
         }
     }

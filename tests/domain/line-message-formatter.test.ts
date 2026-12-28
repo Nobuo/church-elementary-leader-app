@@ -41,6 +41,8 @@ function makeSchedule(
     splitType?: SplitType | null;
     eventNameJa?: string | null;
     eventNameEn?: string | null;
+    noteJa?: string | null;
+    noteEn?: string | null;
     leaderCount?: 3 | 4;
   } = {},
 ): Schedule {
@@ -54,6 +56,8 @@ function makeSchedule(
     splitType: opts.splitType ?? null,
     eventNameJa: opts.eventNameJa ?? null,
     eventNameEn: opts.eventNameEn ?? null,
+    noteJa: opts.noteJa ?? null,
+    noteEn: opts.noteEn ?? null,
     leaderCount: opts.leaderCount ?? 3,
     year: 2025,
   });
@@ -653,6 +657,64 @@ describe('formatLineMessage', () => {
       expect(result).toContain('■ February 2027');
       expect(result).toContain('■ 2026年12月');
       expect(result).toContain('■ 2027年2月');
+    });
+  });
+
+  describe('per-date schedule memo (noteJa / noteEn)', () => {
+    it('outputs Japanese memo with 📝 and falls back cleanly in English when noteEn is unset', () => {
+      const m1 = makeMember('イ ドンジュ Dong-ju Lee');
+      const m2 = makeMember('Clint Palanca');
+      const m3 = makeMember('島田 美鈴 Misuzu Shimada');
+      const members = new Map<MemberId, Member>([
+        [m1.id, m1],
+        [m2.id, m2],
+        [m3.id, m3],
+      ]);
+
+      const jan31 = makeSchedule('2027-01-31', {
+        noteJa: '献血サンデーでサブホールが使えない',
+      });
+      const assignment = Assignment.create(jan31.id, 1, [m1.id, m2.id, m3.id]);
+
+      const both = formatLineMessage([assignment], [jan31], members, 2027, 1, 'both');
+      expect(both).toContain('  📝 Note: 献血サンデーでサブホールが使えない');
+      expect(both).toContain('  📝 献血サンデーでサブホールが使えない');
+      // メモはイベント名扱い（🎉）にならないこと
+      expect(both).not.toContain('🎉');
+
+      const jaOnly = formatLineMessage([assignment], [jan31], members, 2027, 1, 'ja');
+      expect(jaOnly).toContain(
+        '1/31（日）\n  イ ドンジュ Dong-ju Lee・Clint Palanca・島田 美鈴 Misuzu Shimada\n  📝 献血サンデーでサブホールが使えない',
+      );
+
+      const enOnly = formatLineMessage([assignment], [jan31], members, 2027, 1, 'en');
+      expect(enOnly).toContain(
+        '1/31 (Sun)\n  イ ドンジュ Dong-ju Lee & Clint Palanca & 島田 美鈴 Misuzu Shimada\n  📝 Note: 献血サンデーでサブホールが使えない',
+      );
+    });
+
+    it('uses noteEn in English output and noteJa in Japanese output when both are provided, independent of event name', () => {
+      const m1 = makeMember('Alice');
+      const m2 = makeMember('Bob');
+      const members = new Map<MemberId, Member>([
+        [m1.id, m1],
+        [m2.id, m2],
+      ]);
+
+      const sched = makeSchedule('2027-01-31', {
+        isEvent: true,
+        eventNameJa: '特別礼拝',
+        eventNameEn: 'Special Service',
+        noteJa: '献血サンデーでサブホールが使えない',
+        noteEn: 'Blood drive Sunday - Sub-hall unavailable',
+      });
+      const assignment = Assignment.create(sched.id, 1, [m1.id, m2.id]);
+
+      const both = formatLineMessage([assignment], [sched], members, 2027, 1, 'both');
+      expect(both).toContain('1/31 (Sun) 🎉 Special Service');
+      expect(both).toContain('  📝 Note: Blood drive Sunday - Sub-hall unavailable');
+      expect(both).toContain('1/31（日） 🎉 特別礼拝');
+      expect(both).toContain('  📝 献血サンデーでサブホールが使えない');
     });
   });
 });

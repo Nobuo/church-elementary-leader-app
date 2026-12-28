@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarPlus, MessageSquareText, SlidersHorizontal, AlertCircle } from 'lucide-react';
+import {
+  CalendarPlus,
+  MessageSquareText,
+  SlidersHorizontal,
+  AlertCircle,
+  StickyNote,
+} from 'lucide-react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/components/ui/toast';
@@ -111,6 +117,12 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
     const primary = lang === 'ja' ? s.eventNameJa : s.eventNameEn;
     const fallback = lang === 'ja' ? s.eventNameEn : s.eventNameJa;
     return primary || fallback || t('eventDay');
+  };
+
+  const getNoteDisplayText = (s: ScheduleDto) => {
+    const primary = (lang === 'ja' ? s.noteJa : s.noteEn)?.trim();
+    const fallback = (lang === 'ja' ? s.noteEn : s.noteJa)?.trim();
+    return primary || fallback || null;
   };
 
   const renderStatusBadges = (s: ScheduleDto) => (
@@ -237,6 +249,14 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
                     </Button>
                   </div>
                   {renderStatusBadges(s)}
+                  {getNoteDisplayText(s) && (
+                    <div className="schedule-note flex items-start gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+                      <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <span className="whitespace-pre-wrap break-words">
+                        {getNoteDisplayText(s)}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
@@ -363,6 +383,11 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
                                   {s.leaderCount === 4 ? t('leaderCount4') : t('leaderCount3')}
                                 </Badge>
                               )}
+                              {getNoteDisplayText(s) && (
+                                <Badge variant="slate" title={getNoteDisplayText(s) ?? undefined}>
+                                  📝 {t('scheduleNoteBadge')}
+                                </Badge>
+                              )}
                             </div>
                           </button>
                         ))}
@@ -385,6 +410,9 @@ export function SchedulesPage({ fiscalYear, month, refreshSignal }: SchedulesPag
         onToggleSplitClass={(id) => runMutation(() => api.toggleScheduleSplitClass(id))}
         onSaveEventName={(id, ja, en) =>
           runMutation(() => api.setEventName(id, ja, en), t('savedToast'))
+        }
+        onSaveNote={(id, ja, en) =>
+          runMutation(() => api.setScheduleNote(id, ja, en), t('savedToast'))
         }
         onChangeSplitType={(id, splitType: SplitType) =>
           runMutation(() => api.setSplitType(id, splitType))

@@ -242,7 +242,7 @@ describe('rollbackMigrations', () => {
     db = createTestDb();
     runMigrations(db);
     expect(getAppliedVersions(db)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
 
     rollbackMigrations(db, 3);
@@ -270,7 +270,7 @@ describe('rollbackMigrations', () => {
 
     runMigrations(db);
     expect(getAppliedVersions(db)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
     expect(getTableNames(db)).toContain('members');
     expect(getTableNames(db)).toContain('member_unavailabilities');
@@ -309,18 +309,33 @@ describe('rollbackMigrations', () => {
     expect(getColumnNames(db, 'members')).toContain('unavailable_weeks');
   });
 
+  it('018: schedules.note_ja と note_en カラムを追加・削除・再追加できる', () => {
+    db = createTestDb();
+    runMigrations(db);
+    expect(getColumnNames(db, 'schedules')).toContain('note_ja');
+    expect(getColumnNames(db, 'schedules')).toContain('note_en');
+
+    rollbackMigrations(db, 17);
+    expect(getColumnNames(db, 'schedules')).not.toContain('note_ja');
+    expect(getColumnNames(db, 'schedules')).not.toContain('note_en');
+
+    runMigrations(db);
+    expect(getColumnNames(db, 'schedules')).toContain('note_ja');
+    expect(getColumnNames(db, 'schedules')).toContain('note_en');
+  });
+
   it('現在バージョン以上を指定すると何もしない', () => {
     db = createTestDb();
     runMigrations(db);
 
-    rollbackMigrations(db, 17);
-    expect(getAppliedVersions(db)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-    ]);
-
     rollbackMigrations(db, 18);
     expect(getAppliedVersions(db)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+    ]);
+
+    rollbackMigrations(db, 19);
+    expect(getAppliedVersions(db)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
   });
 });
@@ -350,7 +365,7 @@ describe('handleMigrateTarget', () => {
 
     handleMigrateTarget(db);
     expect(getAppliedVersions(db)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
   });
 
