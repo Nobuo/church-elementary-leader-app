@@ -219,4 +219,119 @@ final class MCPClientTests: XCTestCase {
         )
         XCTAssertEqual(empty.localizedRangeSummary(isJapanese: true), "選択した期間に割り当てがありません")
     }
+
+    func testNormalizeEndpointURLAppendsMissingMcpPathAndValidates() throws {
+        XCTAssertEqual(
+            try MCPClient.normalizeEndpointURL(from: "http://100.91.83.26:3456").absoluteString,
+            "http://100.91.83.26:3456/mcp"
+        )
+        XCTAssertEqual(
+            try MCPClient.normalizeEndpointURL(from: "  http://100.91.83.26:3456/  ").absoluteString,
+            "http://100.91.83.26:3456/mcp"
+        )
+        XCTAssertEqual(
+            try MCPClient.normalizeEndpointURL(from: "http://192.168.1.241:3456/mcp/").absoluteString,
+            "http://192.168.1.241:3456/mcp"
+        )
+        XCTAssertEqual(
+            try MCPClient.normalizeEndpointURL(from: "https://leader.example.com/custom/mcp").absoluteString,
+            "https://leader.example.com/custom/mcp"
+        )
+
+        XCTAssertThrowsError(try MCPClient.normalizeEndpointURL(from: "")) { error in
+            XCTAssertEqual(error as? MCPClientError, .invalidEndpointURL)
+        }
+        XCTAssertThrowsError(try MCPClient.normalizeEndpointURL(from: "100.91.83.26:3456/mcp")) { error in
+            XCTAssertEqual(error as? MCPClientError, .invalidEndpointURL)
+        }
+    }
+
+    func testNetworkErrorWrapsURLErrorWithActionableLocalizedMessage() async throws {
+        let session = makeMockSession()
+        MockURLProtocol.requestHandler = { _ in
+            throw URLError(.timedOut)
+        }
+
+        let client = try MCPClient(endpointString: "http://192.168.1.241:3456", authToken: "secret", session: session)
+        XCTAssertEqual(client.endpointURL.absoluteString, "http://192.168.1.241:3456/mcp")
+
+        do {
+            _ = try await client.exportLineMessageResult(year: 2027, month: 1, lang: .both, range: .threeMonths)
+            XCTFail("Expected network error")
+        } catch let error as MCPClientError {
+            XCTAssertTrue(error.isConnectionError)
+            let jaMsg = error.localizedMessage(isJapanese: true, endpoint: client.endpointURL.absoluteString)
+            XCTAssertTrue(jaMsg.contains("サーバーに接続できませんでした"))
+            XCTAssertTrue(jaMsg.contains("Tailscale"))
+            XCTAssertTrue(jaMsg.contains("http://192.168.1.241:3456/mcp"))
+            XCTAssertTrue(jaMsg.contains("タイムアウト"))
+
+            let enMsg = error.localizedMessage(isJapanese: false, endpoint: client.endpointURL.absoluteString)
+            XCTAssertTrue(enMsg.contains("Could not connect to the server"))
+            XCTAssertTrue(enMsg.contains("Tailscale"))
+            XCTAssertTrue(enMsg.contains("Request timed out"))
+        }
+    }
+
+    func testExecuteWithFallbackRetriesFallbackOnConnectionErrorOnly() async throws {
+        let session = makeMockSession()
+        var requestedURLs: [String] = []
+        MockURLProtocol.requestHandler = { request in
+            let urlStr = request.url?.absoluteString ?? ""
+            requestedURLs.append(urlStr)
+            if urlStr.contains("192.168.1.241") {
+                throw URLError(.cannotConnectToHost)
+            }
+            let inner = #"{"text":"📅 2027/1-3 Leader Schedule","startYear":2027,"startMonth":1,"endYear":2027,"endMonth":3,"monthCount":3}"#
+            let envelope: [String: Any] = [
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": [
+                    "content": [["type": "text", "text": inner]],
+                    "isError": false
+                ]
+            ]
+            let data = try JSONSerialization.data(withJSONObject: envelope)
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, data)
+        }
+
+        let res = try await MCPClient.executeWithFallback(
+            primaryURLString: "http://192.168.1.241:3456",
+            fallbackURLString: "http://100.91.83.26:3456",
+            authToken: "secret",
+            session: session
+        ) { client in
+            try await client.exportLineMessageResult(year: 2027, month: 1, lang: .both, range: .threeMonths)
+        }
+
+        XCTAssertEqual(res.monthCount, 3)
+        XCTAssertEqual(requestedURLs, [
+            "http://192.168.1.241:3456/mcp",
+            "http://100.91.83.26:3456/mcp"
+        ])
+
+        // 401 unauthorized should NOT trigger fallback
+        requestedURLs.removeAll()
+        MockURLProtocol.requestHandler = { request in
+            requestedURLs.append(request.url?.absoluteString ?? "")
+            let response = HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (response, Data())
+        }
+
+        do {
+            _ = try await MCPClient.executeWithFallback(
+                primaryURLString: "http://192.168.1.241:3456/mcp",
+                fallbackURLString: "http://100.91.83.26:3456/mcp",
+                authToken: "wrong",
+                session: session
+            ) { client in
+                try await client.listMembers()
+            }
+            XCTFail("Expected unauthorized error")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .unauthorized)
+            XCTAssertEqual(requestedURLs, ["http://192.168.1.241:3456/mcp"])
+        }
+    }
 }

@@ -11,17 +11,25 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section(
-                    header: Text(state.isJapanese ? "MCP サーバー接続（Wi-Fi）" : "MCP Server Connection (Wi-Fi)"),
+                    header: Text(state.isJapanese ? "MCP サーバー接続（Wi-Fi / Tailscale）" : "MCP Server Connection (Wi-Fi / Tailscale)"),
                     footer: Text(
                         state.isJapanese
-                            ? "Mac でサーバー起動時に表示される MCP (Wi-Fi) URL と MCP Auth Token を入力してください。"
-                            : "Enter the MCP (Wi-Fi) URL and MCP Auth Token printed when starting the Mac server."
+                            ? "自宅Wi-FiまたはTailscaleのURL（例: http://100.x.x.x:3456/mcp）と共有トークンを入力してください。予備URLを設定すると、外出先（5G＋Tailscale）と自宅Wi-Fiの間で接続できない場合に自動で切り替えます。末尾の /mcp は省略しても自動補完されます。"
+                            : "Enter your Mac server URL over Wi-Fi or Tailscale (e.g. http://100.x.x.x:3456/mcp) and shared auth token. If a fallback URL is set, the app automatically retries it when the primary URL is unreachable. A missing /mcp path is appended automatically."
                     )
                 ) {
-                    TextField("http://192.168.x.x:3000/mcp", text: $bindableState.endpointURLString)
+                    TextField("http://100.x.x.x:3456/mcp", text: $bindableState.endpointURLString)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+
+                    TextField(
+                        state.isJapanese ? "予備URL（任意・Wi-Fi / Tailscale）" : "Fallback URL (Optional)",
+                        text: $bindableState.fallbackEndpointURLString
+                    )
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
 
                     SecureField(
                         state.isJapanese ? "共有トークン (Bearer Token)" : "Shared Auth Token",
