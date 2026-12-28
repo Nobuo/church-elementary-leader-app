@@ -43,6 +43,29 @@ export function checkLanguageBalanceGroup(members: Member[]): ConstraintViolatio
   return null;
 }
 
+/**
+ * 言語疎通制約: 英語のみメンバーと日本語のみメンバーが同組になる場合、
+ * 日英両対応（BOTH）メンバーが最低1名間に入る必要がある。
+ */
+export function checkLanguageCommunication(members: Member[]): ConstraintViolation | null {
+  if (members.length < 2) return null;
+  const hasEnglishOnly = members.some((m) => m.language === Language.ENGLISH);
+  const hasJapaneseOnly = members.some((m) => m.language === Language.JAPANESE);
+  const hasBilingual = members.some((m) => m.language === Language.BOTH);
+
+  if (hasEnglishOnly && hasJapaneseOnly && !hasBilingual) {
+    return {
+      type: ViolationType.LANGUAGE_COMMUNICATION,
+      severity: Severity.WARNING,
+      memberIds: members.map((m) => m.id),
+      message: 'Group mixes English-only and Japanese-only members without a bilingual bridge',
+      messageKey: 'violations.languageCommunication',
+      messageParams: {},
+    };
+  }
+  return null;
+}
+
 export function checkSameGenderGroup(members: Member[]): ConstraintViolation | null {
   for (const m of members) {
     if (!m.sameGenderOnly) continue;
@@ -212,6 +235,26 @@ export function checkHelperOnlyGroup(members: Member[]): ConstraintViolation | n
   return null;
 }
 
+/**
+ * 合同日（3名以上）は保護者が最低2名必要。
+ * ※保護者0名（全員ヘルパー）は checkHelperOnlyGroup が担当するため、ここでは保護者1名の場合を警告する。
+ */
+export function checkMinParentsCombined(members: Member[]): ConstraintViolation | null {
+  if (members.length < 3) return null;
+  const parentCount = members.filter((m) => m.memberType !== MemberType.HELPER).length;
+  if (parentCount >= 1 && parentCount < 2) {
+    return {
+      type: ViolationType.MIN_PARENTS_COMBINED,
+      severity: Severity.WARNING,
+      memberIds: members.map((m) => m.id),
+      message: `Combined day (3+ leaders) requires at least 2 parents (actual: ${parentCount})`,
+      messageKey: 'violations.minParentsCombined',
+      messageParams: { count: String(parentCount) },
+    };
+  }
+  return null;
+}
+
 export function checkAll(
   member1: Member,
   member2: Member,
@@ -221,6 +264,9 @@ export function checkAll(
 
   const langViolation = checkLanguageBalance(member1, member2);
   if (langViolation) violations.push(langViolation);
+
+  const commViolation = checkLanguageCommunication([member1, member2]);
+  if (commViolation) violations.push(commViolation);
 
   const genderViolation = checkSameGender(member1, member2);
   if (genderViolation) violations.push(genderViolation);

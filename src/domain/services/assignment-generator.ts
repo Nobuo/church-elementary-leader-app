@@ -12,10 +12,12 @@ import {
 } from '@domain/value-objects/constraint-violation';
 import {
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkSameGenderGroup,
   checkSpouseSameGroupMulti,
   checkMinInterval,
   checkHelperOnlyGroup,
+  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 
 interface GenerationContext {
@@ -39,7 +41,9 @@ interface PoolBalanceContext {
 }
 
 const STRUCTURAL_HARD_PENALTY = 500000;
+const MIN_PARENTS_COMBINED_PENALTY = 250000;
 const MONTHLY_DUPLICATE_HARD_PENALTY = 100000;
+const LANGUAGE_COMMUNICATION_PENALTY = 50000;
 const MIN_INTERVAL_PENALTY = 10000;
 const SPOUSE_SAME_GROUP_PENALTY = 1000;
 const PEER_RECENT_COUNT_PENALTY_PER_DIFF = 400;
@@ -226,15 +230,19 @@ function scoreMemberRotationAndFairness(
     score += ADJACENT_MONTH_PENALTY;
   }
 
-  // 年度累計のピア内バランス + プール全体バランス（上限キャップ付きで途中参加者の連続割当を防ぐ）
+  // 年度累計のピア内バランス + プール全体バランス（主ペナルティは上限キャップ付きで途中参加者の連続割当を防ぎつつ、
+  // 上限超過分にも小さい漸増ペナルティを置いて高回数メンバー間の偏りを抑える）
   const fiscalCount = counts.get(member.id) ?? 0;
   const minFiscal = balance.peerMinFiscalCount.get(key) ?? 0;
   const fiscalDiff = Math.max(0, fiscalCount - minFiscal);
-  score += Math.min(fiscalDiff, PEER_FISCAL_COUNT_DIFF_CAP) * PEER_FISCAL_COUNT_PENALTY_PER_DIFF;
+  score +=
+    Math.min(fiscalDiff, PEER_FISCAL_COUNT_DIFF_CAP) * PEER_FISCAL_COUNT_PENALTY_PER_DIFF +
+    Math.max(0, fiscalDiff - PEER_FISCAL_COUNT_DIFF_CAP) * 4;
 
   const poolFiscalDiff = Math.max(0, fiscalCount - balance.poolMinFiscalCount);
   score +=
-    Math.min(poolFiscalDiff, POOL_FISCAL_COUNT_DIFF_CAP) * POOL_FISCAL_COUNT_PENALTY_PER_DIFF;
+    Math.min(poolFiscalDiff, POOL_FISCAL_COUNT_DIFF_CAP) * POOL_FISCAL_COUNT_PENALTY_PER_DIFF +
+    Math.max(0, poolFiscalDiff - POOL_FISCAL_COUNT_DIFF_CAP) * 2;
 
   // 前回担当からの間隔が長い人を優先
   score -= weeksSinceLastBonus(member, dateStr, balance);
@@ -395,6 +403,13 @@ function scorePair(
     violations.push(langViolation);
   }
 
+  // 言語疎通制約: 英語のみと日本語のみの組み合わせには日英両対応が必要
+  const commViolation = checkLanguageCommunication([member1, member2]);
+  if (commViolation) {
+    score += LANGUAGE_COMMUNICATION_PENALTY;
+    violations.push(commViolation);
+  }
+
   // ハード制約: クラス別言語カバー（分級日のみ）
   if (classContext) {
     const allFour = [...classContext.group1Members, member1, member2];
@@ -515,6 +530,13 @@ function scoreCombinedGroup(
     violations.push(langViolation);
   }
 
+  // 言語疎通制約: 英語のみと日本語のみの組み合わせには日英両対応が間に入る必要がある
+  const commViolation = checkLanguageCommunication(members);
+  if (commViolation) {
+    score += LANGUAGE_COMMUNICATION_PENALTY;
+    violations.push(commViolation);
+  }
+
   // ハード制約: 同性制約（多数派ルール）
   const genderViolation = checkSameGenderGroup(members);
   if (genderViolation) {
@@ -527,6 +549,13 @@ function scoreCombinedGroup(
   if (helperOnlyViolation) {
     score += STRUCTURAL_HARD_PENALTY;
     violations.push(helperOnlyViolation);
+  }
+
+  // ハード制約: 合同日（3名以上）は保護者2名以上必要（保護者0名の HELPER_ONLY_GROUP より優先して回避）
+  const minParentsViolation = checkMinParentsCombined(members);
+  if (minParentsViolation) {
+    score += MIN_PARENTS_COMBINED_PENALTY;
+    violations.push(minParentsViolation);
   }
 
   // BOTH温存: BOTH メンバー1名につき +3
@@ -798,8 +827,14 @@ function scoreViolationBatch(violations: ConstraintViolation[]): number {
       case ViolationType.HELPER_ONLY_GROUP:
         total += 10000;
         break;
+      case ViolationType.MIN_PARENTS_COMBINED:
+        total += 5000;
+        break;
       case ViolationType.MONTHLY_DUPLICATE:
         total += 1000;
+        break;
+      case ViolationType.LANGUAGE_COMMUNICATION:
+        total += 500;
         break;
       case ViolationType.MIN_INTERVAL:
         total += 200;
@@ -1040,11 +1075,8 @@ function generateAssignmentsOnce(
         ...monthAssignments.map((a) => a.scheduleId),
         schedule.id,
       ]);
-      const hasRemainingSplitDaysInMonth = activeDates.some(
-        (s) =>
-          s.isSplitClass &&
-          !assignedScheduleIdsNow.has(s.id) &&
-          toMonthIndex(s.date) === targetMonthIndex,
+      const hasRemainingDaysNeedingBilinguals = activeDates.some(
+        (s) => !assignedScheduleIdsNow.has(s.id) && toMonthIndex(s.date) === targetMonthIndex,
       );
 
       const selection = pickBestSplitDayPairs(
@@ -1056,7 +1088,7 @@ function generateAssignmentsOnce(
         monthAssignments,
         pastPairCounts,
         dateStr,
-        hasRemainingSplitDaysInMonth,
+        hasRemainingDaysNeedingBilinguals,
       );
 
       if (selection) {

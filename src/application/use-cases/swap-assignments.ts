@@ -10,7 +10,9 @@ import {
   checkClassLanguageCoverage,
   checkHelperOnlyGroup,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkMinInterval,
+  checkMinParentsCombined,
   checkMonthlyDuplicate,
   checkSameGender,
   checkSpouseSameGroupMulti,
@@ -91,6 +93,9 @@ function evaluateSlotViolations(
     const langV = checkLanguageBalanceGroup(groupMembers);
     if (langV) violations.push(langV);
 
+    const commV = checkLanguageCommunication(groupMembers);
+    if (commV) violations.push(commV);
+
     if (isSplit && groupMembers.length === 2) {
       const genderV = checkSameGender(groupMembers[0], groupMembers[1]);
       if (genderV) violations.push(genderV);
@@ -101,6 +106,11 @@ function evaluateSlotViolations(
 
     const helperOnlyV = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyV) violations.push(helperOnlyV);
+
+    if (!isSplit) {
+      const minParentsV = checkMinParentsCombined(groupMembers);
+      if (minParentsV) violations.push(minParentsV);
+    }
   }
 
   if (date && !incomingMember.isAvailableOn(date)) {

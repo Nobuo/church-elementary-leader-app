@@ -109,6 +109,8 @@ export const ja = {
       '分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）',
     helperOnEventDay: 'イベント日にはヘルパーを割り当てできません',
     helperOnlyGroup: 'ヘルパーのみのグループは編成できません（保護者が最低1名必要です）',
+    minParentsCombined: '合同日（3名以上）は保護者が2名以上必要です（現在: {count}名）',
+    languageCommunication: '英語のみと日本語のみの組み合わせです（日英両対応のメンバーが必要です）',
     rotationSkip:
       '{name}さんが優先割当されました（制約競合により{skipped}さんのローテーションを一周飛ばし）',
     gradeGroupMismatch: '{name}さんは{registered}ですが{assigned}枠に割り当てられています',

@@ -11,7 +11,9 @@ import {
   checkClassLanguageCoverage,
   checkHelperOnlyGroup,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkMinInterval,
+  checkMinParentsCombined,
   checkMonthlyDuplicate,
   checkSameGender,
   checkSpouseSameGroupMulti,
@@ -274,6 +276,9 @@ export function updateDayPlan(
       const langV = checkLanguageBalanceGroup(groupMembers);
       if (langV) violations.push(langV);
 
+      const commV = checkLanguageCommunication(groupMembers);
+      if (commV) violations.push(commV);
+
       if (nextSchedule.isSplitClass && groupMembers.length === 2) {
         const genderV = checkSameGender(groupMembers[0], groupMembers[1]);
         if (genderV) violations.push(genderV);
@@ -284,6 +289,11 @@ export function updateDayPlan(
 
       const helperOnlyV = checkHelperOnlyGroup(groupMembers);
       if (helperOnlyV) violations.push(helperOnlyV);
+
+      if (!nextSchedule.isSplitClass) {
+        const minParentsV = checkMinParentsCombined(groupMembers);
+        if (minParentsV) violations.push(minParentsV);
+      }
     }
 
     for (const m of groupMembers) {

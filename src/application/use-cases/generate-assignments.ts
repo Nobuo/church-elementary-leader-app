@@ -9,12 +9,14 @@ import { generateAssignments as generateAlgorithm } from '@domain/services/assig
 import {
   checkExcessiveCount,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkSameGender,
   checkSpouseSameGroupMulti,
   checkMonthlyDuplicate,
   checkMinInterval,
   checkClassLanguageCoverage,
   checkHelperOnlyGroup,
+  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 import { MemberType } from '@domain/value-objects/member-type';
 import { GradeGroup } from '@domain/value-objects/grade-group';
@@ -247,6 +249,10 @@ export function adjustAssignment(
     const langViolation = checkLanguageBalanceGroup(groupMembers);
     if (langViolation) violations.push(langViolation);
 
+    // 言語疎通（英語のみ＋日本語のみの組には日英両対応が必要）
+    const commViolation = checkLanguageCommunication(groupMembers);
+    if (commViolation) violations.push(commViolation);
+
     // 同性制約: 2人ペア（分級日）のみ対象
     if (!isCombinedDay && groupMembers.length === 2) {
       const genderViolation = checkSameGender(groupMembers[0], groupMembers[1]);
@@ -260,6 +266,12 @@ export function adjustAssignment(
     // ヘルパーのみのグループ不可（保護者が最低1名必要）
     const helperOnlyViolation = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyViolation) violations.push(helperOnlyViolation);
+
+    // 合同日（3名以上）は保護者2名以上必要
+    if (isCombinedDay) {
+      const minParentsViolation = checkMinParentsCombined(groupMembers);
+      if (minParentsViolation) violations.push(minParentsViolation);
+    }
 
     // 分級日のクラス別言語カバーを確認する
     if (schedule?.isSplitClass) {
@@ -606,6 +618,9 @@ export function assignToVacantSlot(
     const langViolation = checkLanguageBalanceGroup(groupMembers);
     if (langViolation) violations.push(langViolation);
 
+    const commViolation = checkLanguageCommunication(groupMembers);
+    if (commViolation) violations.push(commViolation);
+
     if (!isCombinedDay && groupMembers.length === 2) {
       const genderViolation = checkSameGender(groupMembers[0], groupMembers[1]);
       if (genderViolation) violations.push(genderViolation);
@@ -616,6 +631,11 @@ export function assignToVacantSlot(
 
     const helperOnlyViolation = checkHelperOnlyGroup(groupMembers);
     if (helperOnlyViolation) violations.push(helperOnlyViolation);
+
+    if (isCombinedDay) {
+      const minParentsViolation = checkMinParentsCombined(groupMembers);
+      if (minParentsViolation) violations.push(minParentsViolation);
+    }
 
     if (schedule?.isSplitClass) {
       const sameDateAssignments = assignmentRepo.findByScheduleIds([updated.scheduleId]);

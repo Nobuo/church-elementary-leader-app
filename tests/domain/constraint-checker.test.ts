@@ -7,11 +7,13 @@ import { MemberType } from '@domain/value-objects/member-type';
 import { createMemberId } from '@shared/types';
 import {
   checkLanguageBalance,
+  checkLanguageCommunication,
   checkSameGender,
   checkSameGenderGroup,
   checkSpouseSameGroup,
   checkExcessiveCount,
   checkHelperOnlyGroup,
+  checkMinParentsCombined,
 } from '@domain/services/constraint-checker';
 import { ViolationType } from '@domain/value-objects/constraint-violation';
 import { MemberId } from '@shared/types';
@@ -375,6 +377,78 @@ describe('constraint-checker', () => {
     it('returns null for a single helper (incomplete group)', () => {
       const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
       expect(checkHelperOnlyGroup([h1])).toBeNull();
+    });
+  });
+
+  describe('checkLanguageCommunication', () => {
+    it('returns LANGUAGE_COMMUNICATION when ENGLISH-only and JAPANESE-only are paired without BOTH', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+
+      const v = checkLanguageCommunication([en, jp]);
+      expect(v).not.toBeNull();
+      expect(v?.type).toBe(ViolationType.LANGUAGE_COMMUNICATION);
+      expect(v?.messageKey).toBe('violations.languageCommunication');
+    });
+
+    it('returns LANGUAGE_COMMUNICATION for a 3-person combined group with EN-only + 2 JP-only', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp1 = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+      const jp2 = makeMember({ name: 'Mio', language: Language.JAPANESE });
+
+      const v = checkLanguageCommunication([en, jp1, jp2]);
+      expect(v?.type).toBe(ViolationType.LANGUAGE_COMMUNICATION);
+    });
+
+    it('returns null when a BOTH member bridges ENGLISH-only and JAPANESE-only', () => {
+      const en = makeMember({ name: 'Clint', language: Language.ENGLISH });
+      const jp = makeMember({ name: 'Tomoko', language: Language.JAPANESE });
+      const both = makeMember({ name: 'Katsu', language: Language.BOTH });
+
+      expect(checkLanguageCommunication([en, jp, both])).toBeNull();
+      expect(checkLanguageCommunication([en, both])).toBeNull();
+      expect(checkLanguageCommunication([jp, both])).toBeNull();
+    });
+
+    it('returns null when all members share the same single language', () => {
+      const jp1 = makeMember({ name: 'JP1', language: Language.JAPANESE });
+      const jp2 = makeMember({ name: 'JP2', language: Language.JAPANESE });
+      const en1 = makeMember({ name: 'EN1', language: Language.ENGLISH });
+      const en2 = makeMember({ name: 'EN2', language: Language.ENGLISH });
+
+      expect(checkLanguageCommunication([jp1, jp2])).toBeNull();
+      expect(checkLanguageCommunication([en1, en2])).toBeNull();
+    });
+  });
+
+  describe('checkMinParentsCombined', () => {
+    it('returns MIN_PARENTS_COMBINED for a 3-person group with only 1 parent', () => {
+      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
+
+      const v = checkMinParentsCombined([p1, h1, h2]);
+      expect(v).not.toBeNull();
+      expect(v?.type).toBe(ViolationType.MIN_PARENTS_COMBINED);
+      expect(v?.messageKey).toBe('violations.minParentsCombined');
+    });
+
+    it('returns null when a 3-person combined group has 2 or more parents', () => {
+      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
+      const p2 = makeMember({ name: 'P2', memberType: MemberType.PARENT_COUPLE });
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+
+      expect(checkMinParentsCombined([p1, p2, h1])).toBeNull();
+    });
+
+    it('returns null for 0 parents (handled by checkHelperOnlyGroup) or 2-person split groups', () => {
+      const p1 = makeMember({ name: 'P1', memberType: MemberType.PARENT_SINGLE });
+      const h1 = makeMember({ name: 'H1', memberType: MemberType.HELPER });
+      const h2 = makeMember({ name: 'H2', memberType: MemberType.HELPER });
+      const h3 = makeMember({ name: 'H3', memberType: MemberType.HELPER });
+
+      expect(checkMinParentsCombined([h1, h2, h3])).toBeNull();
+      expect(checkMinParentsCombined([p1, h1])).toBeNull();
     });
   });
 });

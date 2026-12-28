@@ -248,6 +248,10 @@ public struct ConstraintViolationDTO: Codable, Equatable, Sendable {
                 "violations.sameGenderViolated": "{name1}または{name2}の同性ペア制約に違反しています",
                 "violations.classLanguageCoverage": "分級日にバイリンガル担当者が不足しています（必要: 2名、実際: {count}名）",
                 "violations.helperOnEventDay": "イベント日にはヘルパーを割り当てできません",
+                "violations.helperOnlyGroup": "ヘルパーのみのグループは編成できません（保護者が最低1名必要です）",
+                "violations.minParentsCombined": "合同日（3名以上）は保護者が2名以上必要です（現在: {count}名）",
+                "violations.languageCommunication": "英語のみと日本語のみの組み合わせです（日英両対応のメンバーが必要です）",
+                "violations.rotationSkip": "{name}さんが優先割当されました（制約競合により{skipped}さんのローテーションを一周飛ばし）",
                 "violations.gradeGroupMismatch": "{name}さんは{registered}ですが{assigned}枠に割り当てられています",
                 "violations.tooMany": "多すぎ",
                 "violations.tooFew": "少なすぎ",
@@ -268,6 +272,10 @@ public struct ConstraintViolationDTO: Codable, Equatable, Sendable {
                 "violations.sameGenderViolated": "Same-gender constraint violated for {name1} or {name2}",
                 "violations.classLanguageCoverage": "Not enough bilingual leaders for split-class day (required: 2, actual: {count})",
                 "violations.helperOnEventDay": "HELPER members cannot be assigned on event days",
+                "violations.helperOnlyGroup": "Group cannot consist only of helpers (at least 1 parent is required)",
+                "violations.minParentsCombined": "Combined day (3+ leaders) requires at least 2 parents (actual: {count})",
+                "violations.languageCommunication": "Group mixes English-only and Japanese-only members without a bilingual leader",
+                "violations.rotationSkip": "{name} was assigned ahead of rotation (skipped {skipped} due to constraint conflict)",
                 "violations.gradeGroupMismatch": "{name} is registered as {registered} but assigned to {assigned} slot",
                 "violations.tooMany": "too many",
                 "violations.tooFew": "too few",
@@ -346,6 +354,10 @@ public struct AssignmentCandidateDTO: Codable, Identifiable, Equatable, Sendable
             case "ebtEnglish": return "EBT日に英語のみ"
             case "gradeGroupMismatch": return "担当学年不一致"
             case "language": return "言語カバー不足"
+            case "languageCommunication": return "日英の疎通不可（バイリンガル不足）"
+            case "helperOnlyGroup": return "ヘルパーのみの組"
+            case "minParentsCombined": return "合同日は保護者2名以上必要"
+            case "helperMonthlyLimit": return "ヘルパー月1回上限"
             case "sameGender": return "同性ペア制約"
             case "spouse": return "配偶者と同グループ"
             case "monthlyDuplicate": return "当月重複"
@@ -361,6 +373,10 @@ public struct AssignmentCandidateDTO: Codable, Identifiable, Equatable, Sendable
             case "ebtEnglish": return "English-only on EBT day"
             case "gradeGroupMismatch": return "Grade group mismatch"
             case "language": return "Language coverage"
+            case "languageCommunication": return "No bilingual bridge (EN+JA)"
+            case "helperOnlyGroup": return "Helpers-only group"
+            case "minParentsCombined": return "Combined day needs 2+ parents"
+            case "helperMonthlyLimit": return "Helper monthly limit"
             case "sameGender": return "Same-gender constraint"
             case "spouse": return "Spouse in same group"
             case "monthlyDuplicate": return "Monthly duplicate"

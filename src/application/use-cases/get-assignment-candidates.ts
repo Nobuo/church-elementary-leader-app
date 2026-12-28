@@ -8,6 +8,7 @@ import {
   checkSameGenderGroup,
   checkSpouseSameGroupMulti,
   checkLanguageBalanceGroup,
+  checkLanguageCommunication,
   checkMonthlyDuplicate,
   checkMinInterval,
   checkHelperOnlyGroup,
@@ -99,6 +100,16 @@ export function getAssignmentCandidates(
       ) {
         exclusionWarnings.push('helperOnlyGroup');
       }
+      if (!isSplitClass && maxGroupSize >= 3 && m.memberType === MemberType.HELPER) {
+        const parentsInGroup = partners.filter((p) => p.memberType !== MemberType.HELPER).length;
+        const remainingSlotsAfter = Math.max(0, maxGroupSize - (partners.length + 1));
+        if (
+          !exclusionWarnings.includes('helperOnlyGroup') &&
+          parentsInGroup + remainingSlotsAfter < 2
+        ) {
+          exclusionWarnings.push('minParentsCombined');
+        }
+      }
 
       if (isEbtDay && m.language === Language.ENGLISH) {
         let hasNonEbtDate = true;
@@ -125,6 +136,7 @@ export function getAssignmentCandidates(
       if (partners.length > 0) {
         const group = [m, ...partners];
         if (checkLanguageBalanceGroup(group)) warnings.push('language');
+        if (checkLanguageCommunication(group)) warnings.push('languageCommunication');
         if (checkSameGenderGroup(group)) warnings.push('sameGender');
         if (checkSpouseSameGroupMulti(group)) warnings.push('spouse');
         if (!warnings.includes('helperOnlyGroup') && checkHelperOnlyGroup(group)) {
