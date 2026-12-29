@@ -400,9 +400,10 @@ public struct AssignmentCountMemberDTO: Codable, Identifiable, Equatable, Sendab
     public let count: Int
     public let excludeFromAutoAssign: Bool
     public let assignedDates: [AssignedDateEntryDTO]?
+    public let upcomingDates: [AssignedDateEntryDTO]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, count, excludeFromAutoAssign, assignedDates
+        case id, name, count, excludeFromAutoAssign, assignedDates, upcomingDates
     }
 
     public init(from decoder: Decoder) throws {
@@ -412,6 +413,7 @@ public struct AssignmentCountMemberDTO: Codable, Identifiable, Equatable, Sendab
         self.count = try c.decode(Int.self, forKey: .count)
         self.excludeFromAutoAssign = try c.decodeIfPresent(Bool.self, forKey: .excludeFromAutoAssign) ?? false
         self.assignedDates = try c.decodeIfPresent([AssignedDateEntryDTO].self, forKey: .assignedDates)
+        self.upcomingDates = try c.decodeIfPresent([AssignedDateEntryDTO].self, forKey: .upcomingDates)
     }
 }
 

@@ -84,19 +84,16 @@ export function AssignmentCountsCard({ data }: AssignmentCountsCardProps) {
             !hasUnassigned && summary.average > 0 && m.count < summary.average * 0.5 && m.count > 0;
           const expanded = expandedIds.has(m.id);
 
-          const formattedDates =
-            m.assignedDates && m.assignedDates.length > 0
-              ? m.assignedDates
-                  .map((d) => {
-                    const [, mm, dd] = d.date.split('-');
-                    const gLabel = d.groupNumber ? `(G${d.groupNumber})` : '';
-                    return `${Number(mm)}/${Number(dd)}${gLabel}`;
-                  })
-                  .join(', ')
-              : t('noAssignments');
+          const pastDates = m.assignedDates ?? [];
+          const upcomingDates = m.upcomingDates ?? [];
+          const formatDateEntry = (d: { date: string; groupNumber: number }) => {
+            const [, mm, dd] = d.date.split('-');
+            const gLabel = d.groupNumber ? `(G${d.groupNumber})` : '';
+            return `${Number(mm)}/${Number(dd)}${gLabel}`;
+          };
 
           return (
-            <div key={m.id} className="py-1.5">
+            <div key={m.id} className="py-1.5" data-count-member-id={m.id}>
               <button
                 type="button"
                 onClick={() => toggleRow(m.id)}
@@ -132,9 +129,54 @@ export function AssignmentCountsCard({ data }: AssignmentCountsCardProps) {
               </button>
 
               {expanded && (
-                <div className="mt-1 ml-7 rounded-md bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                  <span className="font-medium text-slate-700">{t('assignedDatesLabel')}: </span>
-                  {formattedDates}
+                <div
+                  data-member-dates-panel={m.id}
+                  className="mt-1 ml-7 space-y-1.5 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600"
+                >
+                  {pastDates.length === 0 && upcomingDates.length === 0 ? (
+                    <div>
+                      <span className="font-medium text-slate-700">
+                        {t('assignedDatesLabel')}:{' '}
+                      </span>
+                      {t('noAssignments')}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-slate-700">
+                          {t('assignedDatesActualLabel')} ({pastDates.length}):
+                        </span>
+                        {pastDates.length > 0 ? (
+                          pastDates.map((d) => (
+                            <span
+                              key={`past-${d.date}-${d.groupNumber}`}
+                              className="inline-flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 tabular-nums"
+                            >
+                              {formatDateEntry(d)}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-slate-400">{t('noAssignments')}</span>
+                        )}
+                      </div>
+                      {upcomingDates.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-blue-700">
+                            {t('assignedDatesUpcomingLabel')} ({upcomingDates.length}):
+                          </span>
+                          {upcomingDates.map((d) => (
+                            <span
+                              key={`upcoming-${d.date}-${d.groupNumber}`}
+                              data-upcoming-date={d.date}
+                              className="inline-flex items-center rounded border border-dashed border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-800 tabular-nums"
+                            >
+                              {formatDateEntry(d)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>

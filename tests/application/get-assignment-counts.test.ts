@@ -251,7 +251,8 @@ describe('getAssignmentCounts', () => {
         futureUnassigned,
       ]);
 
-      // maxDate = 2026-12-27 → 未来分 (2027-01-10, 2027-01-17) は回数・担当日・未割当週のいずれにも含めない
+      // maxDate = 2026-12-27 → 未来分 (2027-01-10, 2027-01-17) は回数・実績担当日・未割当週には含めず、
+      // 展開表示用の upcomingDates に未来の予定日として返す
       const pastOnly = getAssignmentCounts(
         2026,
         createMockMemberRepo([m1, m2]),
@@ -265,9 +266,12 @@ describe('getAssignmentCounts', () => {
       expect(
         pastOnly.members.find((m) => m.id === m1.id)?.assignedDates?.map((d) => d.date),
       ).toEqual(['2026-12-20', '2026-12-27']);
+      expect(
+        pastOnly.members.find((m) => m.id === m1.id)?.upcomingDates?.map((d) => d.date),
+      ).toEqual(['2027-01-10']);
       expect(pastOnly.unassignedWeeks).toBe(0);
 
-      // maxDate = null → 未来分も含める
+      // maxDate = null → 未来分も実績側に含める（upcomingDates は空）
       const withFuture = getAssignmentCounts(
         2026,
         createMockMemberRepo([m1, m2]),
@@ -276,6 +280,7 @@ describe('getAssignmentCounts', () => {
         { maxDate: null },
       );
       expect(withFuture.members.find((m) => m.id === m1.id)?.count).toBe(3);
+      expect(withFuture.members.find((m) => m.id === m1.id)?.upcomingDates).toEqual([]);
       expect(withFuture.unassignedWeeks).toBe(1);
     });
   });
