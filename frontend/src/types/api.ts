@@ -140,6 +140,7 @@ export interface AssignmentCountDto {
   count: number;
   excludeFromAutoAssign: boolean;
   assignedDates?: { date: string; groupNumber: number }[];
+  upcomingDates?: { date: string; groupNumber: number }[];
 }
 
 export interface AssignmentCountsResult {

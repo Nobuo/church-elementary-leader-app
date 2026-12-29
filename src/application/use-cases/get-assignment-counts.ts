@@ -9,6 +9,7 @@ export interface AssignmentCountDto {
   count: number;
   excludeFromAutoAssign: boolean;
   assignedDates?: { date: string; groupNumber: number }[];
+  upcomingDates?: { date: string; groupNumber: number }[];
 }
 
 export interface AssignmentCountSummary {
@@ -40,49 +41,61 @@ export function getAssignmentCounts(
   const members = memberRepo.findAll(false);
   const countMap = assignmentRepo.countAllByFiscalYear(fiscalYear, cutoffDate ?? undefined);
 
-  // Gather specific assignment dates for each member (up to cutoffDate)
+  // Gather past (actual) and future (upcoming) assignment dates for each member.
+  // count / summary / unassignedWeeks still count only up to cutoffDate (past actuals).
   let unassignedWeeks = 0;
   const memberDatesMap = new Map<string, { date: string; groupNumber: number }[]>();
+  const memberUpcomingDatesMap = new Map<string, { date: string; groupNumber: number }[]>();
 
   if (scheduleRepo) {
     const allSchedules = scheduleRepo.findByFiscalYear(fiscalYear);
-    const activeSchedules = allSchedules.filter(
-      (s) => !s.isExcluded && (cutoffDate === null || s.date <= cutoffDate),
+    const nonExcludedSchedules = allSchedules.filter((s) => !s.isExcluded);
+    const pastActiveSchedules = nonExcludedSchedules.filter(
+      (s) => cutoffDate === null || s.date <= cutoffDate,
     );
-    const activeScheduleIds = activeSchedules.map((s) => s.id);
-    const allAssignments = assignmentRepo.findByScheduleIds(activeScheduleIds);
+    const allAssignments = assignmentRepo.findByScheduleIds(nonExcludedSchedules.map((s) => s.id));
 
     const scheduleDateMap = new Map<string, string>();
-    for (const s of activeSchedules) {
+    for (const s of nonExcludedSchedules) {
       scheduleDateMap.set(s.id, s.date);
     }
 
     for (const a of allAssignments) {
       const date = scheduleDateMap.get(a.scheduleId);
       if (!date) continue;
+      const targetMap =
+        cutoffDate === null || date <= cutoffDate ? memberDatesMap : memberUpcomingDatesMap;
       for (const mid of a.memberIds) {
-        if (!memberDatesMap.has(mid)) {
-          memberDatesMap.set(mid, []);
+        if (!targetMap.has(mid)) {
+          targetMap.set(mid, []);
         }
-        memberDatesMap.get(mid)!.push({ date, groupNumber: a.groupNumber });
+        targetMap.get(mid)!.push({ date, groupNumber: a.groupNumber });
       }
     }
 
     const assignedScheduleIds = new Set(allAssignments.map((a) => a.scheduleId));
-    unassignedWeeks = activeSchedules.filter((s) => !assignedScheduleIds.has(s.id)).length;
+    unassignedWeeks = pastActiveSchedules.filter((s) => !assignedScheduleIds.has(s.id)).length;
   }
 
   const memberCounts: AssignmentCountDto[] = members
-    .filter((m) => (m.isActive && !m.excludeFromAutoAssign) || (countMap.get(m.id) ?? 0) > 0)
+    .filter(
+      (m) =>
+        (m.isActive && !m.excludeFromAutoAssign) ||
+        (countMap.get(m.id) ?? 0) > 0 ||
+        (memberUpcomingDatesMap.get(m.id)?.length ?? 0) > 0,
+    )
     .map((m) => {
       const assignedDates = memberDatesMap.get(m.id) ?? [];
       assignedDates.sort((a, b) => a.date.localeCompare(b.date));
+      const upcomingDates = memberUpcomingDatesMap.get(m.id) ?? [];
+      upcomingDates.sort((a, b) => a.date.localeCompare(b.date));
       return {
         id: m.id,
         name: m.name,
         count: countMap.get(m.id) ?? 0,
         excludeFromAutoAssign: m.excludeFromAutoAssign,
         assignedDates,
+        upcomingDates,
       };
     })
     .sort((a, b) => b.count - a.count);

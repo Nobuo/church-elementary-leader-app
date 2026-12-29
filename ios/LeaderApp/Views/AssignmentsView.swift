@@ -689,10 +689,41 @@ private struct AssignmentCountsSheet: View {
                     }
                     Section(isJapanese ? "メンバー別" : "By Member") {
                         ForEach(counts.members) { m in
-                            HStack {
-                                Text(m.name)
-                                Spacer()
-                                Text("\(m.count)").monospacedDigit().bold()
+                            DisclosureGroup {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    let actual = m.assignedDates ?? []
+                                    let upcoming = m.upcomingDates ?? []
+                                    if actual.isEmpty && upcoming.isEmpty {
+                                        Text(isJapanese ? "担当なし" : "No assignments")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        Text(
+                                            (isJapanese ? "実績 (\(actual.count)): " : "Past (\(actual.count)): ")
+                                                + (actual.isEmpty
+                                                    ? (isJapanese ? "なし" : "None")
+                                                    : actual.map { formatShortDate($0) }.joined(separator: ", "))
+                                        )
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+
+                                        if !upcoming.isEmpty {
+                                            Text(
+                                                (isJapanese ? "予定 (\(upcoming.count)): " : "Upcoming (\(upcoming.count)): ")
+                                                    + upcoming.map { formatShortDate($0) }.joined(separator: ", ")
+                                            )
+                                            .font(.caption)
+                                            .foregroundStyle(.blue)
+                                        }
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            } label: {
+                                HStack {
+                                    Text(m.name)
+                                    Spacer()
+                                    Text("\(m.count)").monospacedDigit().bold()
+                                }
                             }
                         }
                     }
@@ -707,5 +738,14 @@ private struct AssignmentCountsSheet: View {
                 }
             }
         }
+    }
+
+    private func formatShortDate(_ entry: AssignedDateEntryDTO) -> String {
+        let parts = entry.date.split(separator: "-")
+        guard parts.count == 3, let m = Int(parts[1]), let d = Int(parts[2]) else {
+            return entry.date
+        }
+        let g = entry.groupNumber > 0 ? "(G\(entry.groupNumber))" : ""
+        return "\(m)/\(d)\(g)"
     }
 }

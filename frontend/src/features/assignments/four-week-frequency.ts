@@ -1,11 +1,13 @@
 import type { AssignmentDto } from '@/types/api';
 
 /**
- * 連続する4週間（日曜4回分）の最大日数差。
- * 例: 4/19 と 5/10 は 21日差で、4/19・4/26・5/3・5/10 の連続4週間に収まる。
- * 4/5 と 5/3 は 28日差で連続5週間となるため対象外。
+ * 担当間隔の最小日数（バックエンド checkMinInterval の MIN_INTERVAL_DAYS = 21 と整合）。
+ * 担当と担当の間に最低2週空けるルールのため、21日差以上（例: 1/31 → 2/21）は正常扱い。
+ * 警告対象は3週間未満（20日以下、日曜同士では7日差・14日差＝間0週・間1週）のみ。
  */
-export const FOUR_WEEK_SPAN_DAYS = 21;
+export const MIN_INTERVAL_DAYS = 21;
+/** @deprecated MIN_INTERVAL_DAYS と整合した警告上限日数（20日以下） */
+export const FOUR_WEEK_SPAN_DAYS = MIN_INTERVAL_DAYS - 1;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -122,9 +124,10 @@ export function analyzeFourWeekRepeats(
       if (idx === -1) continue;
 
       const currentDay = allDates[idx].day;
-      // この担当日を基準とした過去4週間（21日前〜当日）の担当のみを対象とし、未来日は含めない
+      // この担当日を基準に、3週間未満（21日未満＝間に2週空いていない）の過去担当のみを警告対象とする
+      // 21日差以上（例: 1/31 -> 2/21）は新ルールを満たすため警告しない。未来日も含めない。
       const pastWindowDates = allDates.filter(
-        (entry) => entry.day <= currentDay && currentDay - entry.day <= FOUR_WEEK_SPAN_DAYS,
+        (entry) => entry.day <= currentDay && currentDay - entry.day < MIN_INTERVAL_DAYS,
       );
       const countIn4Weeks = pastWindowDates.length;
 
